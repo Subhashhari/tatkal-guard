@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "booking-api",
+    "bot-detector",
     "payment-mock",
     "tatkal-behavior",
     "tatkal-botfeatures",
@@ -234,6 +235,35 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "==2.1.9" },
     { name = "tatkal-common", editable = "libs/common" },
     { name = "tatkal-contracts", editable = "libs/contracts" },
+]
+
+[[package]]
+name = "bot-detector"
+version = "0.1.0"
+source = { editable = "services/bot-detector" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "joblib" },
+    { name = "numpy" },
+    { name = "redis" },
+    { name = "scikit-learn" },
+    { name = "tatkal-botfeatures" },
+    { name = "tatkal-common" },
+    { name = "tatkal-contracts" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = "==0.165.0" },
+    { name = "joblib", specifier = "==1.6.0" },
+    { name = "numpy", specifier = "==2.5.5" },
+    { name = "redis", specifier = "==8.2.0" },
+    { name = "scikit-learn", specifier = "==1.9.1" },
+    { name = "tatkal-botfeatures", editable = "libs/botfeatures" },
+    { name = "tatkal-common", editable = "libs/common" },
+    { name = "tatkal-contracts", editable = "libs/contracts" },
+    { name = "uvicorn", extras = ["standard"], specifier = "==0.55.0" },
 ]
 
 [[package]]
