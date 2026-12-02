@@ -1,0 +1,903 @@
+{
+  "components": {
+    "schemas": {
+      "BookingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "passenger": {
+            "$ref": "#/components/schemas/Passenger"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/Telemetry"
+          },
+          "train_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Train Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "train_id",
+          "passenger"
+        ],
+        "title": "BookingRequest",
+        "type": "object"
+      },
+      "BookingResponse": {
+        "properties": {
+          "booking_id": {
+            "format": "uuid",
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "seat_no": {
+            "title": "Seat No",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "train_id",
+          "seat_no",
+          "status",
+          "created_at"
+        ],
+        "title": "BookingResponse",
+        "type": "object"
+      },
+      "BookingStatus": {
+        "enum": [
+          "PENDING_PAYMENT",
+          "CONFIRMED",
+          "FAILED",
+          "EXPIRED"
+        ],
+        "title": "BookingStatus",
+        "type": "string"
+      },
+      "CreateTrainRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "fare_paise": {
+            "exclusiveMinimum": 0.0,
+            "title": "Fare Paise",
+            "type": "integer"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "journey_date": {
+            "format": "date",
+            "title": "Journey Date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "tatkal_opens_at": {
+            "format": "date-time",
+            "title": "Tatkal Opens At",
+            "type": "string"
+          },
+          "total_seats": {
+            "maximum": 5000.0,
+            "minimum": 1.0,
+            "title": "Total Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "journey_date",
+          "tatkal_opens_at",
+          "fare_paise",
+          "total_seats"
+        ],
+        "title": "CreateTrainRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InvariantReport": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "trains": {
+            "items": {
+              "$ref": "#/components/schemas/TrainInvariant"
+            },
+            "title": "Trains",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "trains"
+        ],
+        "title": "InvariantReport",
+        "type": "object"
+      },
+      "Passenger": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "maximum": 125.0,
+            "minimum": 1.0,
+            "title": "Age",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "age"
+        ],
+        "title": "Passenger",
+        "type": "object"
+      },
+      "Telemetry": {
+        "description": "Behavioural telemetry collected by the UI. Every field is optional on the wire;\nmissing values map to the bot-like extreme during feature extraction.",
+        "properties": {
+          "form_fill_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Fill Ms"
+          },
+          "js_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Js Enabled"
+          },
+          "key_presses": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Presses"
+          },
+          "mouse_moves": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mouse Moves"
+          },
+          "page_dwell_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Dwell Ms"
+          },
+          "paste_used": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paste Used"
+          }
+        },
+        "title": "Telemetry",
+        "type": "object"
+      },
+      "TrainInvariant": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "booked": {
+            "title": "Booked",
+            "type": "integer"
+          },
+          "confirmed_bookings": {
+            "title": "Confirmed Bookings",
+            "type": "integer"
+          },
+          "confirmed_without_booked_seat": {
+            "title": "Confirmed Without Booked Seat",
+            "type": "integer"
+          },
+          "duplicate_seat_assignments": {
+            "title": "Duplicate Seat Assignments",
+            "type": "integer"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "orphan_holds": {
+            "title": "Orphan Holds",
+            "type": "integer"
+          },
+          "oversold": {
+            "title": "Oversold",
+            "type": "boolean"
+          },
+          "total_seats": {
+            "title": "Total Seats",
+            "type": "integer"
+          },
+          "train_id": {
+            "title": "Train Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "train_id",
+          "total_seats",
+          "available",
+          "held",
+          "booked",
+          "confirmed_bookings",
+          "oversold",
+          "duplicate_seat_assignments",
+          "orphan_holds",
+          "confirmed_without_booked_seat"
+        ],
+        "title": "TrainInvariant",
+        "type": "object"
+      },
+      "TrainOut": {
+        "properties": {
+          "fare_paise": {
+            "title": "Fare Paise",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "journey_date": {
+            "format": "date",
+            "title": "Journey Date",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "seats_left": {
+            "title": "Seats Left",
+            "type": "integer"
+          },
+          "tatkal_opens_at": {
+            "format": "date-time",
+            "title": "Tatkal Opens At",
+            "type": "string"
+          },
+          "total_seats": {
+            "title": "Total Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "journey_date",
+          "tatkal_opens_at",
+          "fare_paise",
+          "total_seats",
+          "seats_left",
+          "is_open"
+        ],
+        "title": "TrainOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "booking-api",
+    "version": "snapshot"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Live Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/v1/admin/invariants": {
+      "get": {
+        "operationId": "invariants_v1_admin_invariants_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvariantReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invariants",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/trains": {
+      "post": {
+        "operationId": "create_train_v1_admin_trains_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Train",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/trains/{train_id}/reset": {
+      "post": {
+        "operationId": "reset_train_v1_admin_trains__train_id__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Key"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Train",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/bookings": {
+      "post": {
+        "operationId": "create_booking_v1_bookings_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-User-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{3,64}$",
+              "title": "X-User-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "user-agent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User-Agent"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-sim-actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Sim-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-mock-outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mock-Outcome"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "402": {
+            "description": "Payment Required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Unprocessable Entity"
+          },
+          "425": {
+            "description": "Too Early"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Booking",
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/bookings/{booking_id}": {
+      "get": {
+        "operationId": "get_booking_v1_bookings__booking_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Booking Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-User-Id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{3,64}$",
+              "title": "X-User-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Booking",
+        "tags": [
+          "bookings"
+        ]
+      }
+    },
+    "/v1/trains": {
+      "get": {
+        "operationId": "list_trains_v1_trains_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrainOut"
+                  },
+                  "title": "Response List Trains V1 Trains Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Trains",
+        "tags": [
+          "trains"
+        ]
+      }
+    },
+    "/v1/trains/{train_id}": {
+      "get": {
+        "operationId": "get_train_v1_trains__train_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "train_id",
+            "required": true,
+            "schema": {
+              "title": "Train Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Train",
+        "tags": [
+          "trains"
+        ]
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "version_version_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Version Version Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Version",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}
