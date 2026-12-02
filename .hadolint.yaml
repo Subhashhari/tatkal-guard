@@ -1,0 +1,6 @@
+failure-threshold: warning
+ignored:
+  - DL3008  # apt packages are pinned via the base image digest/date; pinning every apt package is brittle
+trustedRegistries:
+  - docker.io
+  - docker.elastic.co

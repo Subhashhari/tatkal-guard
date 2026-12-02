@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Build / test outputs
+reports/
+ml/artifacts/
+*.joblib
+
+# Secrets and local config
+.env
+deploy/compose/.env
+*.pem
+vault-init.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local reference material (course PDF)
+*.pdf

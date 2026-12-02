@@ -1,0 +1,7 @@
+profile: production
+exclude_paths:
+  - .venv/
+  - reports/
+  - .github/
+skip_list:
+  - var-naming[no-role-prefix]
