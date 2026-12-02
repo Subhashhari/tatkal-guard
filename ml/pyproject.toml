@@ -1,0 +1,24 @@
+[project]
+name = "tatkal-ml"
+version = "0.1.0"
+description = "Bot-detector training pipeline with a quality gate"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tatkal-contracts",
+  "tatkal-botfeatures",
+  "tatkal-behavior",
+  "numpy==2.5.5",
+  "pandas==3.1.2",
+  "scikit-learn==1.9.1",
+  "joblib==1.6.0",
+  "pyyaml==6.0.4",
+]
+
+[tool.uv.sources]
+tatkal-contracts = { workspace = true }
+tatkal-botfeatures = { workspace = true }
+tatkal-behavior = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

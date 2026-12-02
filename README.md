@@ -25,7 +25,7 @@ make check    # lint + typecheck + unit + infra tests
 | M2 | Booking domain (pure) | done |
 | M3 | Booking persistence (PostgreSQL) | done |
 | M4 | Payment mock service | done |
-| M5 | ML pipeline and quality gate | pending |
+| M5 | ML pipeline and quality gate | done |
 | M6 | Bot-detector service | pending |
 | M7 | Booking API HTTP layer | pending |
 | M8 | Queue service | pending |
