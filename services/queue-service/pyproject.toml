@@ -1,0 +1,22 @@
+[project]
+name = "queue-service"
+version = "0.1.0"
+description = "TatkalGuard waiting room: FIFO admission at a controlled rate with signed tokens"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tatkal-common",
+  "tatkal-contracts",
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.55.0",
+  "redis==8.2.0",
+  "httpx==0.29.0",
+  "pyjwt==2.15.1",
+]
+
+[tool.uv.sources]
+tatkal-common = { workspace = true }
+tatkal-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

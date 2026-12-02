@@ -8,10 +8,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-import redis.asyncio as aioredis
 from tatkal_common.clock import Clock, SystemClock
 from tatkal_common.heartbeat import run_heartbeat
 from tatkal_common.logging import get_logger
+from tatkal_common.redis_client import make_redis
 from tatkal_contracts.events import LogEvent
 
 from bot_detector.model import ModelHolder
@@ -121,7 +121,7 @@ def assemble(
 
 
 async def build_container(settings: BotSettings) -> Container:
-    redis = aioredis.from_url(settings.REDIS_URL, max_connections=200)
+    redis = make_redis(settings.REDIS_URL, max_connections=200)
 
     async def redis_ready() -> bool:
         return bool(await redis.ping())
