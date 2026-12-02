@@ -152,6 +152,21 @@ async def test_health_endpoints(client: httpx.AsyncClient, state: dict[str, bool
     assert (await client.get("/version")).json() == {"service": "svc", "version": "v1"}
 
 
+async def test_custom_failure_reason() -> None:
+    app = FastAPI()
+
+    async def no_model() -> bool:
+        return False
+
+    app.include_router(
+        build_health_router({"model": no_model}, {}, failure_reasons={"model": "model_not_loaded"})
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.get("/health/ready")
+    assert r.status_code == 503
+    assert r.json()["reason"] == "model_not_loaded"
+
+
 async def test_non_http_scope_passes_through() -> None:
     seen: list[str] = []
 

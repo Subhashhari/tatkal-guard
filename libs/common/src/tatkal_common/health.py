@@ -24,10 +24,14 @@ async def _run_check(check: HealthCheck) -> bool:
 
 
 def build_health_router(
-    ready_checks: Mapping[str, HealthCheck], version_info: Mapping[str, str]
+    ready_checks: Mapping[str, HealthCheck],
+    version_info: Mapping[str, str],
+    failure_reasons: Mapping[str, str] | None = None,
 ) -> APIRouter:
     """``GET /health/live`` (always 200), ``GET /health/ready`` (200 or 503 naming the failing
-    checks in ``reason``) and ``GET /version``."""
+    checks in ``reason``; ``failure_reasons`` maps a check name to a custom reason) and
+    ``GET /version`` (``version_info`` is read on every request, so it may be dynamic)."""
+    reasons = dict(failure_reasons or {})
     router = APIRouter(tags=["health"])
 
     @router.get("/health/live")
@@ -42,7 +46,11 @@ def build_health_router(
         failing = [n for n, passed in checks.items() if not passed]
         if failing:
             return JSONResponse(
-                {"status": "unavailable", "reason": ",".join(failing), "checks": checks},
+                {
+                    "status": "unavailable",
+                    "reason": ",".join(reasons.get(n, n) for n in failing),
+                    "checks": checks,
+                },
                 status_code=503,
             )
         return JSONResponse({"status": "ok", "checks": checks})
