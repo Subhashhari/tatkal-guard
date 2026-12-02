@@ -28,7 +28,7 @@ make check    # lint + typecheck + unit + infra tests
 | M5 | ML pipeline and quality gate | done |
 | M6 | Bot-detector service | done |
 | M7 | Booking API HTTP layer | done |
-| M8 | Queue service | pending |
+| M8 | Queue service | done |
 | M9 | Web UI, images, compose stack, E2E and concurrency gate | pending |
 | M10 | Locust simulator | pending |
 | M11 | Logging pipeline and Kibana dashboards (compose) | pending |
