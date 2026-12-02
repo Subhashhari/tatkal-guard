@@ -1,0 +1,12 @@
+# Bot-model quality gate (plan M5). Never loosen these to make a build pass.
+max_human_fpr: 0.02        # share of real users flagged as bots (test split)
+min_bot_recall: 0.90       # share of bots caught (test split)
+min_roc_auc: 0.95
+min_stealth_recall: 0.75   # share of stealth bots caught
+# Threshold selection targets a stricter FPR on the validation split to leave headroom.
+threshold_target_fpr: 0.01
+# Dataset
+n_humans: 20000
+n_bots: 6000
+stealth_share: 0.4
+seed: 42
