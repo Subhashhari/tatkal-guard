@@ -1,0 +1,13 @@
+[project]
+name = "tatkal-botfeatures"
+version = "0.1.0"
+description = "Bot-detection feature extraction shared by training and serving"
+requires-python = ">=3.12,<3.13"
+dependencies = ["tatkal-contracts", "numpy==2.5.5"]
+
+[tool.uv.sources]
+tatkal-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
