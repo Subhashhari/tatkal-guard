@@ -10,6 +10,7 @@ mkdir -p reports
 
 PROJECT="${TG_PROJECT:-tg-ci-int}"
 trap 'tg_compose_down "$PROJECT"' EXIT
+rm -f .coverage .coverage.*
 tg_compose_up "$PROJECT" deploy/compose/docker-compose.test.yml
 
 status=0
@@ -18,7 +19,12 @@ for d in libs/* services/* ml simulator tools/ops; do
     name="$(printf '%s' "$d" | tr '/' '-')"
     tg_log "integration: $d"
     uv run pytest -m integration "$d/tests/integration" -q -p no:cacheprovider \
+      --cov --cov-append --cov-report= \
       --junitxml="reports/integration-$name.xml" "$@" || status=1
   fi
 done
+if [ -f .coverage ]; then
+  tg_log "integration coverage of the PostgreSQL / Redis adapters (report only)"
+  uv run coverage report --include="*/adapters/*" || true
+fi
 exit "$status"

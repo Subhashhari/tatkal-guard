@@ -75,7 +75,12 @@ testpaths = ["tests/infra"]
 [tool.coverage.run]
 branch = true
 relative_files = true
-source = ["libs", "services", "ml/src", "tools/ops/src"]
+# One entry per package src dir: coverage only discovers never-imported files below a source
+# dir through __init__.py packages, so "services" alone would hide untested modules.
+source = [
+  "libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src",
+  "services/booking-api/src",
+]
 omit = ["*/tests/*", "*/migrations/*"]
 disable_warnings = ["module-not-imported", "no-data-collected"]
 
