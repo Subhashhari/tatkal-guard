@@ -54,7 +54,7 @@ namespace_packages = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["fakeredis.*", "respx.*", "joblib.*", "sklearn.*", "locust.*", "kubernetes.*"]
+module = ["fakeredis.*", "respx.*", "joblib.*", "sklearn.*", "locust.*", "kubernetes.*", "asyncpg.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
