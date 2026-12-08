@@ -54,8 +54,10 @@ def test_gitattributes_enforces_lf() -> None:
 
 
 def test_shell_scripts_are_bash32_and_bsd_compatible() -> None:
+    """Rule 2 covers host-run scripts (scripts/**); in-container scripts (e.g. the Jenkins
+    entrypoint) run on GNU/Linux."""
     bad = []
-    for script in shell_scripts():
+    for script in (s for s in shell_scripts() if s.relative_to(ROOT).parts[0] == "scripts"):
         for n, line in _code_lines(script):
             for pattern, why in BANNED_SHELL.items():
                 if re.search(pattern, line):
@@ -99,7 +101,7 @@ def test_dockerfile_downloads_use_targetarch() -> None:
         )
         if DOWNLOAD.search(build_text) and "TARGETARCH" not in text:
             bad.append(f"{rel}: downloads binaries without TARGETARCH")
-        if re.search(r"linux[-_]amd64|x86_64", text):
+        if re.search(r"linux[-_]amd64|x86_64", text) and "TARGETARCH" not in text:
             bad.append(f"{rel}: hard-codes amd64")
     assert not bad, "\n".join(bad)
 

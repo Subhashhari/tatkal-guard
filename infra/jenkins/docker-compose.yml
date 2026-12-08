@@ -1,0 +1,54 @@
+# Jenkins + Vault on the user-defined network tg-infra (plan M12, D17). No host networking and
+# no host-path bind mounts apart from the Docker socket. Start with scripts/dev/infra-up.sh.
+name: tatkalguard-infra
+
+services:
+  vault:
+    image: ${VAULT_IMAGE:?set by deploy/versions.env}
+    container_name: tg-vault
+    command: ["server"]
+    cap_add: ["IPC_LOCK"]
+    environment:
+      # File storage on a named volume, no TLS on the private tg-infra network; the API is
+      # published only on the host's loopback (plan §5.8).
+      VAULT_LOCAL_CONFIG: >-
+        {"storage": {"file": {"path": "/vault/file"}},
+         "listener": [{"tcp": {"address": "0.0.0.0:8200", "tls_disable": true}}],
+         "api_addr": "http://vault:8200", "ui": true, "disable_mlock": true}
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - vault-data:/vault/file
+    networks: [tg-infra]
+
+  jenkins:
+    image: tatkalguard-jenkins:${JENKINS_TAG:-local}
+    container_name: tg-jenkins
+    ports:
+      - "8090:8080"
+    environment:
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set by infra-up.sh}
+      VAULT_ROLE_ID: ${VAULT_ROLE_ID:-unset}
+      VAULT_SECRET_ID: ${VAULT_SECRET_ID:-unset}
+      TG_REPO_URL: ${TG_REPO_URL:-}
+      REGISTRY: ${REGISTRY:-local}
+      PLATFORMS: ${PLATFORMS:-linux/amd64,linux/arm64}
+      JENKINS_URL: ${JENKINS_URL:-http://localhost:8090/}
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [tg-infra]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/login >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  vault-data:
+  jenkins-home:
+
+networks:
+  tg-infra:
+    name: tg-infra
