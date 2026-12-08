@@ -1,0 +1,52 @@
+# Jenkins configuration as code (plan M12). Values come from the container environment, which
+# scripts/dev/infra-up.sh fills from ~/.tatkalguard (never from the repo).
+jenkins:
+  systemMessage: "TatkalGuard CI/CD — configured as code (infra/jenkins/casc.yaml)"
+  numExecutors: 2
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID:-admin}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: VAULT_ADDR
+            value: "http://vault:8200"
+          - key: APP_URL
+            value: "http://tatkalguard-control-plane"
+          - key: REGISTRY
+            value: "${REGISTRY:-local}"
+          - key: PLATFORMS
+            value: "${PLATFORMS:-linux/amd64,linux/arm64}"
+          - key: TG_IN_CONTAINER
+            value: "1"
+          - key: TG_SELF_CONTAINER
+            value: "tg-jenkins"
+
+unclassified:
+  location:
+    url: "${JENKINS_URL:-http://localhost:8090/}"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: vault-role-id
+              description: Vault AppRole role_id for Jenkins
+              secret: "${VAULT_ROLE_ID:-unset}"
+          - string:
+              scope: GLOBAL
+              id: vault-secret-id
+              description: Vault AppRole secret_id for Jenkins
+              secret: "${VAULT_SECRET_ID:-unset}"
+
+jobs:
+  - file: /usr/share/jenkins/ref/casc/jobs.groovy

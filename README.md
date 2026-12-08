@@ -32,7 +32,7 @@ make check    # lint + typecheck + unit + infra tests
 | M9 | Web UI, images, compose stack, E2E and concurrency gate | done |
 | M10 | Locust simulator | done |
 | M11 | Logging pipeline and Kibana dashboards (compose) | done (screenshots pending, OQ5) |
-| M12 | Vault and Jenkins CI | pending |
+| M12 | Vault and Jenkins CI | done locally (GitHub webhook + Docker Hub push pending your accounts) |
 | M13 | Kubernetes deployment with Ansible | pending |
 | M14 | Autoscaling and scheduled pre-scaling | pending |
 | M15 | ELK on Kubernetes | pending |
