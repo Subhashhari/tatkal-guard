@@ -29,7 +29,8 @@ fi
 tg_ansible_collections
 cd deploy/ansible
 if [ "${TG_BOOTSTRAP:-0}" = "1" ]; then
-  uv run ansible-playbook playbooks/bootstrap.yml
+  # TG_OBSERVABILITY=0 skips the ELK stack (about 4 GiB of memory).
+  uv run ansible-playbook playbooks/bootstrap.yml -e "with_observability=$([ "${TG_OBSERVABILITY:-1}" = "0" ] && echo false || echo true)"
 fi
 uv run ansible-playbook playbooks/deploy.yml -e "image_tag=$IMAGE_TAG" -e "model_tag=$MODEL_TAG"
 
