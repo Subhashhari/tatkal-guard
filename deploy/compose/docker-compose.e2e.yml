@@ -1,0 +1,16 @@
+# E2E / local-dev overrides (plan M9): admin reset, forced payment outcomes and trusting the
+# simulator's X-Sim-Client-Ip header are test-only switches.
+services:
+  booking-api:
+    environment:
+      ALLOW_ADMIN_RESET: "true"
+      FORWARD_MOCK_HEADERS: "true"
+      TRUST_SIM_CLIENT_IP: "true"
+      SIM_LABEL_LOGGING: "true"
+  payment-mock:
+    environment:
+      MOCK_ALLOW_FORCED_OUTCOME: "true"
+  queue-service:
+    environment:
+      ADMIT_RATE_PER_SEC: "200"
+      TRUST_SIM_CLIENT_IP: "true"

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # booking-api image. Also runs migrations: `alembic -c /app/alembic.ini upgrade head`.
 # Build from the repo root (workspace libs are needed):
 #   docker build -f services/booking-api/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short HEAD) .
@@ -12,7 +13,8 @@ ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON=/usr/local/bin/python3 UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /src
 COPY . .
-RUN uv sync --frozen --no-dev --no-editable --package booking-api
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable --package booking-api
 
 FROM ${PYTHON_IMAGE}
 ARG GIT_SHA=dev
@@ -22,7 +24,8 @@ COPY services/booking-api/alembic.ini /app/alembic.ini
 COPY services/booking-api/migrations /app/migrations
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     SERVICE_NAME=booking-api VERSION=${GIT_SHA} UVICORN_WORKERS=2
-LABEL org.opencontainers.image.title="tatkalguard-booking-api" \
+LABEL tatkalguard.project="tatkalguard" \
+      org.opencontainers.image.title="tatkalguard-booking-api" \
       org.opencontainers.image.revision="${GIT_SHA}"
 WORKDIR /app
 USER 10001:10001

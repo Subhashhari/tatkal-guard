@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TatkalGuard — Tatkal booking</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>TatkalGuard</h1>
+    <p class="tagline">Surge-proof, bot-resistant Tatkal booking</p>
+  </header>
+
+  <main>
+    <section id="trains-view">
+      <h2>Trains</h2>
+      <p id="trains-empty" class="muted" hidden>No trains are scheduled yet.</p>
+      <table id="trains">
+        <thead><tr><th>Train</th><th>Journey</th><th>Tatkal opens</th><th>Fare</th><th>Seats left</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section id="queue-view" hidden>
+      <h2>Waiting room — <span id="queue-train"></span></h2>
+      <p id="queue-state" class="state"></p>
+      <p class="muted">Keep this page open. You will be admitted in order of arrival.</p>
+      <button id="queue-leave" type="button" class="secondary">Back to trains</button>
+    </section>
+
+    <section id="booking-view" hidden>
+      <h2>Passenger details — <span id="booking-train"></span></h2>
+      <p class="muted">You are admitted. Your admission expires at <span id="admission-expiry"></span>.</p>
+      <form id="booking-form" autocomplete="off">
+        <label>Passenger name <input id="passenger-name" name="name" required maxlength="100"></label>
+        <label>Age <input id="passenger-age" name="age" type="number" min="1" max="125" required></label>
+        <button type="submit">Pay and book</button>
+      </form>
+    </section>
+
+    <section id="result-view" hidden>
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <button id="result-back" type="button">Back to trains</button>
+    </section>
+
+    <p id="error" class="error" role="alert" hidden></p>
+  </main>
+
+  <footer>
+    <span id="release">Release …</span>
+    <span id="banner"></span>
+    <span class="muted">User <code id="user-id"></code></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+# Full application stack for local dev and CI (plan M9). Images come from build.sh:
+#   ${REGISTRY}/tatkalguard-<svc>:${IMAGE_TAG} and ${REGISTRY}/tatkalguard-bot-model:${MODEL_TAG}
+# Run through scripts (they pass --env-file deploy/versions.env and .env.example / .env).
+# No bind mounts (plan §0.1 rule 7): config is baked into images, data lives in named volumes.
+
+x-service-env: &service-env
+  LOG_LEVEL: INFO
+  RUN_BACKGROUND: "true"
+  UVICORN_WORKERS: "2"
+
+x-health: &health
+  interval: 3s
+  timeout: 3s
+  retries: 40
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?set by deploy/versions.env}
+    command: ["postgres", "-c", "max_connections=300"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: ${REDIS_IMAGE:?set by deploy/versions.env}
+    command: ["redis-server", "--appendonly", "no", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: ${REGISTRY}/tatkalguard-booking-api:${IMAGE_TAG}
+    command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  model-init:
+    image: ${REGISTRY}/tatkalguard-bot-model:${MODEL_TAG}
+    volumes:
+      - tg-model:/target
+
+  payment-mock:
+    image: ${REGISTRY}/tatkalguard-payment-mock:${IMAGE_TAG}
+    environment:
+      <<: *service-env
+      REDIS_URL: redis://redis:6379/1
+      PAYMENT_LATENCY_MS: "50"
+      PAYMENT_FAILURE_RATE: "0.0"
+      MOCK_ALLOW_FORCED_OUTCOME: "false"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health/ready', timeout=2)"]
+
+  bot-detector:
+    image: ${REGISTRY}/tatkalguard-bot-detector:${IMAGE_TAG}
+    environment:
+      <<: *service-env
+      REDIS_URL: redis://redis:6379/2
+      MODEL_DIR: /app/model
+    volumes:
+      - tg-model:/app/model:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      model-init:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health/ready', timeout=2)"]
+
+  booking-api:
+    image: ${REGISTRY}/tatkalguard-booking-api:${IMAGE_TAG}
+    environment:
+      <<: *service-env
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      BOT_DETECTOR_URL: http://bot-detector:8002
+      PAYMENT_URL: http://payment-mock:8003
+      ADMISSION_SIGNING_KEY: ${ADMISSION_SIGNING_KEY}
+      ADMIN_API_KEY: ${ADMIN_API_KEY}
+      BOT_CHECK_MODE: enforce
+    ports:
+      - "18000:8000"
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      bot-detector:
+        condition: service_healthy
+      payment-mock:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+
+  queue-service:
+    image: ${REGISTRY}/tatkalguard-queue-service:${IMAGE_TAG}
+    environment:
+      <<: *service-env
+      REDIS_URL: redis://redis:6379/0
+      BOOKING_API_URL: http://booking-api:8000
+      ADMISSION_SIGNING_KEY: ${ADMISSION_SIGNING_KEY}
+      ADMIT_RATE_PER_SEC: "50"
+    depends_on:
+      redis:
+        condition: service_healthy
+      booking-api:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=2)"]
+
+  web:
+    image: ${REGISTRY}/tatkalguard-web:${IMAGE_TAG}
+    ports:
+      - "8080:8080"
+    depends_on:
+      queue-service:
+        condition: service_healthy
+      booking-api:
+        condition: service_healthy
+
+volumes:
+  pg-data:
+  tg-model:
