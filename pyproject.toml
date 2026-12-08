@@ -42,6 +42,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S105", "S106", "S107", "S311", "S603", "S607", "S108"]
 "tests/**" = ["S101", "S105", "S106", "S107", "S311", "S603", "S607", "S108"]
+"observability/**" = ["S310"]  # operator scripts call the ES/Kibana URL given on their CLI
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]

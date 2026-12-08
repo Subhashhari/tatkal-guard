@@ -1007,7 +1007,7 @@ Never log passenger names, admission tokens, idempotency keys in full (log the f
 | Pod scaling | line, split by `service` | `event:heartbeat`, unique count of `pod` per 30 s |
 | Error rate | line | `event:http_request`, filters `status_code>=500` vs all |
 | p95 latency | line | `event:http_request`, 95th percentile of `latency_ms` |
-| Releases, rollbacks & models | table | `event:(release_deployed or rollback_triggered or prescale_applied or model_promoted or model_rejected)`, columns `@timestamp, event, to_version, model_version, reasons` |
+| Releases, rollbacks & models | saved search (table) | `event:(release_deployed or rollback_triggered or prescale_applied or model_promoted or model_rejected or model_loaded)`, columns `@timestamp, service, event, to_version, model_version, reasons` (`model_loaded` shows which model each bot-detector pod is serving, so the panel also has data on compose) |
 
 Use legacy aggregation-based `visualization` saved objects (simpler JSON than Lens). They must import into the pinned Kibana 8.x through `POST /api/saved_objects/_import?overwrite=true`.
 

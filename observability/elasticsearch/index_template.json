@@ -1,0 +1,49 @@
+{
+  "index_patterns": ["tatkalguard-logs-*"],
+  "priority": 500,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "refresh_interval": "5s"
+    },
+    "mappings": {
+      "dynamic_templates": [
+        {"strings_as_keyword": {"match_mapping_type": "string", "mapping": {"type": "keyword", "ignore_above": 1024}}}
+      ],
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "service": {"type": "keyword"},
+        "version": {"type": "keyword"},
+        "pod": {"type": "keyword"},
+        "level": {"type": "keyword"},
+        "event": {"type": "keyword"},
+        "request_id": {"type": "keyword"},
+        "user_id": {"type": "keyword"},
+        "train_id": {"type": "keyword"},
+        "booking_id": {"type": "keyword"},
+        "client_ip": {"type": "keyword"},
+        "method": {"type": "keyword"},
+        "status_code": {"type": "integer"},
+        "path": {"type": "keyword"},
+        "latency_ms": {"type": "float"},
+        "seats_total": {"type": "integer"},
+        "seats_available": {"type": "integer"},
+        "seats_held": {"type": "integer"},
+        "seats_booked": {"type": "integer"},
+        "queue_length": {"type": "integer"},
+        "admitted_total": {"type": "integer"},
+        "bot_probability": {"type": "float"},
+        "is_bot": {"type": "boolean"},
+        "reasons": {"type": "keyword"},
+        "sim_actor": {"type": "keyword"},
+        "model_version": {"type": "keyword"},
+        "deployment": {"type": "keyword"},
+        "from_version": {"type": "keyword"},
+        "to_version": {"type": "keyword"},
+        "min_replicas": {"type": "integer"},
+        "message": {"type": "text"}
+      }
+    }
+  }
+}
