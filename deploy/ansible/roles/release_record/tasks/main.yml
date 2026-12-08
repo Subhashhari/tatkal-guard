@@ -1,0 +1,40 @@
+# ConfigMap tatkalguard-release (plan D12): current and previous app/model versions.
+- name: Read the release record
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: ConfigMap
+    namespace: "{{ namespace }}"
+    name: tatkalguard-release
+  register: release_live
+
+- name: Compute the new release record
+  ansible.builtin.set_fact:
+    release_old: "{{ (release_live.resources | first).data | default({}) if release_live.resources else {} }}"
+
+- name: Shift current to previous only when the version actually changes
+  ansible.builtin.set_fact:
+    release_app_previous: >-
+      {{ release_old.app_current | default('') if release_old.app_current | default('') != image_tag
+      else release_old.app_previous | default('') }}
+    release_model_previous: >-
+      {{ release_old.model_current | default('') if release_old.model_current | default('') != model_tag
+      else release_old.model_previous | default('') }}
+
+- name: Write the release record
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: tatkalguard-release
+        namespace: "{{ namespace }}"
+        labels:
+          app.kubernetes.io/part-of: tatkalguard
+      data:
+        app_current: "{{ image_tag }}"
+        app_previous: "{{ release_app_previous }}"
+        model_current: "{{ model_tag }}"
+        model_previous: "{{ release_model_previous }}"

@@ -1,0 +1,28 @@
+- name: Read the live Deployment to keep HPA / prescale replica counts — {{ app_name }}
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: Deployment
+    namespace: "{{ namespace }}"
+    name: "{{ app_name }}"
+  register: app_live
+
+- name: Choose the replica count — {{ app_name }}
+  ansible.builtin.set_fact:
+    app_replicas: "{{ (app_live.resources | first).spec.replicas if app_live.resources else app_cfg.replicas }}"
+
+- name: Apply Service, PDB and HPA — {{ app_name }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: "{{ item }}"
+  loop: "{{ ['service.yaml.j2', 'hpa.yaml.j2'] + (['pdb.yaml.j2'] if app_cfg.replicas | int > 1 else []) }}"
+
+- name: Roll out and wait until every replica runs the new version — {{ app_name }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: deployment.yaml.j2
+    wait: true
+    wait_timeout: "{{ rollout_timeout_s }}"

@@ -1,0 +1,24 @@
+# kind cluster "tatkalguard" (plan M13, D16): 1 control-plane + 2 workers.
+# API server on 127.0.0.1:16443; ingress on http://localhost:8088 (no hosts-file edits).
+# The node image is pinned in deploy/versions.env (KIND_NODE_IMAGE) and passed with --image.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: tatkalguard
+networking:
+  apiServerAddress: "127.0.0.1"
+  apiServerPort: 16443
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8088
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  - role: worker
+  - role: worker

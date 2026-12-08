@@ -5,6 +5,6 @@ set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
 cd "$TG_ROOT"
 uv sync --frozen --all-packages
-if [ -f deploy/ansible/requirements.yml ]; then
-  uv run ansible-galaxy collection install -r deploy/ansible/requirements.yml -p deploy/ansible/collections
-fi
+# shellcheck source=lib/ansible.sh
+. "$(dirname "$0")/lib/ansible.sh"
+tg_ansible_collections

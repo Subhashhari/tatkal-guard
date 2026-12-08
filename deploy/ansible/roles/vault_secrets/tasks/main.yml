@@ -1,0 +1,78 @@
+# Read every TatkalGuard secret from Vault with the AppRole and render Kubernetes Secrets.
+# Tests and offline runs may pass `tg_secrets` directly (-e) instead of reading Vault.
+- name: Read secrets from Vault
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ vault_addr }}"
+    auth_method: approle
+    role_id: "{{ vault_role_id }}"
+    secret_id: "{{ vault_secret_id }}"
+    engine_mount_point: secret
+    path: "tatkalguard/{{ item }}"
+  loop: [postgres, redis, app]
+  register: vault_reads
+  no_log: true
+  when: tg_secrets is not defined
+
+- name: Read Docker Hub credentials from Vault (optional)
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ vault_addr }}"
+    auth_method: approle
+    role_id: "{{ vault_role_id }}"
+    secret_id: "{{ vault_secret_id }}"
+    engine_mount_point: secret
+    path: tatkalguard/dockerhub
+  register: vault_dockerhub
+  failed_when: false
+  no_log: true
+  when: tg_secrets is not defined
+
+- name: Collect the secrets
+  ansible.builtin.set_fact:
+    tg_secrets:
+      postgres: "{{ vault_reads.results[0].secret }}"
+      redis: "{{ vault_reads.results[1].secret }}"
+      app: "{{ vault_reads.results[2].secret }}"
+      dockerhub: "{{ vault_dockerhub.secret | default({}) }}"
+  no_log: true
+  when: tg_secrets is not defined
+
+- name: Write the application Secrets
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      type: Opaque
+      metadata:
+        name: "{{ item.name }}"
+        namespace: "{{ namespace }}"
+        labels:
+          app.kubernetes.io/part-of: tatkalguard
+      stringData: "{{ item.data }}"
+  loop:
+    - {name: tatkalguard-db, data: "{{ tg_secrets.postgres }}"}
+    - {name: tatkalguard-redis, data: "{{ tg_secrets.redis }}"}
+    - {name: tatkalguard-app, data: "{{ tg_secrets.app }}"}
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Write the Docker Hub image pull Secret
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        name: dockerhub-pull
+        namespace: "{{ namespace }}"
+      data:
+        .dockerconfigjson: >-
+          {{ {'auths': {'https://index.docker.io/v1/': {'auth':
+          (tg_secrets.dockerhub.username ~ ':' ~ tg_secrets.dockerhub.token) | b64encode}}}
+          | to_json | b64encode }}
+  no_log: true
+  when: tg_secrets.dockerhub.username is defined

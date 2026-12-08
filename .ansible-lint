@@ -3,5 +3,9 @@ exclude_paths:
   - .venv/
   - reports/
   - .github/
+  - collections/
 skip_list:
   - var-naming[no-role-prefix]
+  # ansible-lint cannot mock-render lookup('ansible.builtin.env', ...) under ansible-core 2.21
+  # ("Type 'type' is unsupported for variable storage"); playbook syntax-checks still run.
+  - jinja[invalid]

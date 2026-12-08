@@ -1,0 +1,12 @@
+# One-time cluster setup (plan M13): add-ons, namespaces, secrets, data stores, ingress.
+#   uv run ansible-playbook playbooks/bootstrap.yml      (from deploy/ansible)
+- name: Bootstrap the TatkalGuard cluster
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: cluster_addons
+    - role: namespace
+    - role: vault_secrets
+    - role: postgres
+    - role: redis
+    - role: ingress

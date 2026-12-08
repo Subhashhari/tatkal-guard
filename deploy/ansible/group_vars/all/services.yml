@@ -1,0 +1,72 @@
+# Per-service deployment settings (plan §5.7 env, §5.9 resources/HPA). Secrets are referenced,
+# never stored: connection strings are composed in the pod from Secret-backed env vars.
+app_secret_env:
+  - {name: ADMISSION_SIGNING_KEY, secret: tatkalguard-app, key: admission_signing_key}
+  - {name: ADMIN_API_KEY, secret: tatkalguard-app, key: admin_api_key}
+db_secret_env:
+  - {name: POSTGRES_USER, secret: tatkalguard-db, key: username}
+  - {name: POSTGRES_PASSWORD, secret: tatkalguard-db, key: password}
+  - {name: POSTGRES_DB, secret: tatkalguard-db, key: database}
+redis_secret_env:
+  - {name: REDIS_PASSWORD, secret: tatkalguard-redis, key: password}
+database_url: "postgresql+asyncpg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)"
+
+services:
+  payment-mock:
+    port: 8003
+    replicas: 1
+    hpa: {min: 1, max: 3, surge_min: 2}
+    resources: {cpu_request: 50m, cpu_limit: 250m, mem_request: 64Mi, mem_limit: 128Mi}
+    secret_env: "{{ redis_secret_env }}"
+    env:
+      REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/1"
+      PAYMENT_LATENCY_MS: "50"
+      PAYMENT_FAILURE_RATE: "0.0"
+  bot-detector:
+    port: 8002
+    replicas: 2
+    hpa: {min: 2, max: 6, surge_min: 4}
+    resources: {cpu_request: 100m, cpu_limit: 500m, mem_request: 256Mi, mem_limit: 512Mi}
+    secret_env: "{{ redis_secret_env }}"
+    env:
+      REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/2"
+      MODEL_DIR: /app/model
+    model_init: true
+  booking-api:
+    port: 8000
+    replicas: 2
+    hpa: {min: 2, max: 10, surge_min: 6}
+    resources: {cpu_request: 200m, cpu_limit: "1", mem_request: 256Mi, mem_limit: 512Mi}
+    secret_env: "{{ db_secret_env + app_secret_env }}"
+    env:
+      DATABASE_URL: "{{ database_url }}"
+      BOT_DETECTOR_URL: http://bot-detector:8002
+      PAYMENT_URL: http://payment-mock:8003
+      BOT_CHECK_MODE: enforce
+      CHAOS_ERROR_RATE: "0.0"
+  queue-service:
+    port: 8001
+    replicas: 2
+    hpa: {min: 2, max: 6, surge_min: 4}
+    resources: {cpu_request: 100m, cpu_limit: 500m, mem_request: 128Mi, mem_limit: 256Mi}
+    secret_env: "{{ redis_secret_env + app_secret_env[:1] }}"
+    env:
+      REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/0"
+      BOOKING_API_URL: http://booking-api:8000
+      ADMIT_RATE_PER_SEC: "50"
+  web:
+    port: 8080
+    replicas: 2
+    hpa: {min: 2, max: 4, surge_min: 3}
+    resources: {cpu_request: 50m, cpu_limit: 250m, mem_request: 32Mi, mem_limit: 64Mi}
+    secret_env: []
+    env:
+      QUEUE_UPSTREAM: queue-service:8001
+      BOOKING_UPSTREAM: booking-api:8000
+    run_as_user: 101
+    health_path: /healthz
+    ready_path: /healthz
+    read_only_root: false
+
+# Rollout order: dependencies first (plan M13).
+service_order: [payment-mock, bot-detector, booking-api, queue-service, web]
