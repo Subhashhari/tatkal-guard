@@ -1,0 +1,3 @@
+# Inputs of templates/setup-job.yaml.j2 (also used by the kibana_dashboards role).
+elk_job_name: es-template-{{ image_tag }}
+elk_job_args: ["--es-url", "http://elasticsearch:9200", "--skip-kibana"]

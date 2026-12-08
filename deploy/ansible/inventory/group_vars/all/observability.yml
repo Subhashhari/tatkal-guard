@@ -1,0 +1,11 @@
+# ELK on Kubernetes (plan M15): Filebeat DaemonSet -> Logstash -> Elasticsearch -> Kibana, all in
+# obs_namespace. Kibana is served at http://localhost:8088/kibana/ through the shared ingress.
+elastic_version: "{{ lookup('ansible.builtin.ini', 'ELASTIC_VERSION', type='properties', file=versions_file) }}"
+es_heap: "{{ lookup('ansible.builtin.env', 'TG_ES_HEAP', default='1g') }}"
+es_storage: 10Gi
+es_resources: {cpu_request: 250m, cpu_limit: "1", mem_request: 1536Mi, mem_limit: 2Gi}
+logstash_heap: 512m
+logstash_resources: {cpu_request: 100m, cpu_limit: "1", mem_request: 768Mi, mem_limit: 1Gi}
+kibana_resources: {cpu_request: 100m, cpu_limit: "1", mem_request: 768Mi, mem_limit: 1Gi}
+filebeat_resources: {cpu_request: 50m, cpu_limit: 250m, mem_request: 64Mi, mem_limit: 200Mi}
+kibana_base_path: /kibana

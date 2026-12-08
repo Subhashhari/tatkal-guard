@@ -31,7 +31,8 @@ def test_every_template_renders() -> None:
     docs = list(all_rendered())
     kinds = {doc["kind"] for _, doc in docs}
     assert {"Deployment", "Service", "HorizontalPodAutoscaler", "PodDisruptionBudget",
-            "StatefulSet", "Job", "Ingress"} <= kinds  # fmt: skip
+            "StatefulSet", "Job", "Ingress", "CronJob", "DaemonSet", "Role",
+            "RoleBinding", "ServiceAccount", "ConfigMap"} <= kinds  # fmt: skip
 
 
 def test_kubeconform_strict(tmp_path: Path) -> None:
@@ -141,3 +142,16 @@ def test_ingress_is_path_based_without_host() -> None:
         "name": "web",
         "port": {"number": 8080},
     }
+
+
+@pytest.mark.parametrize("flag", ["true", "false"])
+def test_simulator_trust_is_one_switch(flag: str) -> None:
+    for name, keys in (("booking-api", {"TRUST_SIM_CLIENT_IP", "SIM_LABEL_LOGGING"}),
+                       ("queue-service", {"TRUST_SIM_CLIENT_IP"})):  # fmt: skip
+        (doc,) = render("app_service", "deployment.yaml.j2",
+                        {"app_name": name, "simulator_flag": flag})  # fmt: skip
+        env = {
+            e["name"]: e.get("value")
+            for e in doc["spec"]["template"]["spec"]["containers"][0]["env"]
+        }
+        assert {k: env[k] for k in keys} == dict.fromkeys(keys, flag)

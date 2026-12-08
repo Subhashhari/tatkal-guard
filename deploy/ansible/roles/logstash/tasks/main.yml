@@ -1,0 +1,32 @@
+# Logstash (plan M15) running the same pipeline file as the compose stack.
+- name: Read the Logstash pipeline shared with compose
+  ansible.builtin.set_fact:
+    logstash_pipeline: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../../observability/logstash/pipeline/tatkalguard.conf') }}"
+
+- name: Write the pipeline ConfigMap
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: logstash-pipeline
+        namespace: "{{ obs_namespace }}"
+        labels:
+          app.kubernetes.io/name: logstash
+          app.kubernetes.io/part-of: tatkalguard
+      data:
+        tatkalguard.conf: "{{ logstash_pipeline }}"
+
+- name: Apply Logstash and wait until it accepts Beats connections
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: logstash.yaml.j2
+    wait: true
+    wait_timeout: 600
+  vars:
+    logstash_pipeline_sha: "{{ logstash_pipeline | hash('sha1') }}"

@@ -12,7 +12,7 @@ REGISTRY="${REGISTRY:-local}"
 export IMAGE_TAG MODEL_TAG REGISTRY
 
 if [ "$REGISTRY" = "local" ]; then
-  for svc in booking-api queue-service bot-detector payment-mock web; do
+  for svc in booking-api queue-service bot-detector payment-mock web ops simulator; do
     tg_log "deploy: loading $REGISTRY/tatkalguard-$svc:$IMAGE_TAG into kind"
     kind load docker-image --name tatkalguard --nodes tatkalguard-worker,tatkalguard-worker2 \
       "$REGISTRY/tatkalguard-$svc:$IMAGE_TAG"

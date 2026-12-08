@@ -8,6 +8,12 @@ image_tag: "{{ lookup('ansible.builtin.env', 'IMAGE_TAG', default='latest') }}"
 model_tag: "{{ lookup('ansible.builtin.env', 'MODEL_TAG', default=image_tag) }}"
 image_pull_policy: "{{ 'IfNotPresent' if registry == 'local' else 'Always' }}"
 release_banner: "{{ lookup('ansible.builtin.env', 'RELEASE_BANNER', default='') }}"
+# Demo cluster only: trust the Locust simulator's per-user X-Sim-Client-Ip header and copy X-Sim-Actor
+# into bot logs (plan §5.7 has both off). One Locust pod shares one IP, so without this the
+# per-IP queue limit would reject the surge before it reaches booking-api. TG_SIMULATOR_TRUST=false
+# turns it off for any non-demo cluster.
+simulator_trust: "{{ lookup('ansible.builtin.env', 'TG_SIMULATOR_TRUST', default='true') | bool }}"
+simulator_flag: "{{ 'true' if simulator_trust | bool else 'false' }}"
 
 vault_addr: "{{ lookup('ansible.builtin.env', 'VAULT_ADDR', default='http://127.0.0.1:8200') }}"
 vault_role_id: "{{ lookup('ansible.builtin.env', 'VAULT_ROLE_ID', default='') }}"

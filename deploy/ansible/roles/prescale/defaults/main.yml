@@ -1,0 +1,4 @@
+# Scheduled pre-scaling (plan M14). Windows and timings come from inventory/group_vars/all/surge.yml;
+# per-service base and surge minimums come from services[*].hpa in services.yml.
+prescale_image: "{{ registry }}/tatkalguard-ops:{{ image_tag }}"
+prescale_name: prescale

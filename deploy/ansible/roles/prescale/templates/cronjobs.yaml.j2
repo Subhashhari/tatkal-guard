@@ -1,0 +1,75 @@
+{#- Two CronJobs per surge window (plan §5.9, M14): "up" fires prescale_lead_minutes before the
+    window opens, "down" fires surge_duration_minutes after it opens. Times are wall-clock in
+    surge_timezone (CronJob spec.timeZone), so the nodes' own timezone does not matter. -#}
+{% for window in surge_windows %}
+{% set hh, mm = window.open.split(':') | map('int') | list %}
+{% set opens = hh * 60 + mm %}
+{% for mode, at in [('up', (opens - prescale_lead_minutes | int) % 1440),
+                    ('down', (opens + surge_duration_minutes | int) % 1440)] %}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ prescale_name }}-{{ mode }}-{{ window.name | replace('_', '-') }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ prescale_name }}
+    app.kubernetes.io/part-of: tatkalguard
+    tatkalguard/window: {{ window.name | replace('_', '-') }}
+    tatkalguard/mode: {{ mode }}
+spec:
+  schedule: "{{ at % 60 }} {{ at // 60 }} * * *"
+  timeZone: {{ surge_timezone }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: {{ prescale_name }}
+        spec:
+          serviceAccountName: {{ prescale_name }}
+          restartPolicy: Never
+{% if registry != 'local' %}
+          imagePullSecrets:
+            - name: dockerhub-pull
+{% endif %}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: prescale
+              image: "{{ prescale_image }}"
+              imagePullPolicy: {{ image_pull_policy }}
+              args: ["tatkal_ops.prescale", "--mode", "{{ mode }}", "--namespace", "{{ namespace }}",
+                     "--config", "/config/targets.yaml"]
+              env:
+                - name: POD_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.name
+              resources:
+                requests: {cpu: 20m, memory: 64Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: targets
+                  mountPath: /config
+                  readOnly: true
+          volumes:
+            - name: targets
+              configMap:
+                name: {{ prescale_name }}-targets
+{% endfor %}
+{% endfor %}
