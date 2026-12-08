@@ -1,0 +1,73 @@
+# Roll one Deployment back to the pod template it ran in the previous release (plan M16).
+# The template comes from the Deployment's ReplicaSet history (labels tatkalguard/version and,
+# for bot-detector, tatkalguard/model), so image AND configuration return to what was verified
+# before — re-rendering today's templates would keep a bad release's settings.
+# Inputs: rb_service, rb_app (app_previous), rb_model (model_previous).
+- name: Find the ReplicaSet of the previous release — {{ rb_service }}
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: ReplicaSet
+    namespace: "{{ namespace }}"
+    label_selectors: >-
+      {{ ['app.kubernetes.io/name=' ~ rb_service, 'tatkalguard/version=' ~ rb_app]
+         + (['tatkalguard/model=' ~ rb_model] if services[rb_service].model_init | default(false) else []) }}
+  register: rb_sets
+
+- name: Restore the previous pod template — {{ rb_service }}
+  when: rb_sets.resources | length > 0
+  block:
+    # Highest deployment revision = the most recent time this release ran (a reused ReplicaSet
+    # gets a new revision but keeps its old creationTimestamp).
+    - name: Start the search — {{ rb_service }}
+      ansible.builtin.set_fact:
+        rb_best_rev: -1
+
+    - name: Keep the matching ReplicaSet with the highest revision — {{ rb_service }}
+      ansible.builtin.set_fact:
+        rb_best_rev: "{{ item.metadata.annotations['deployment.kubernetes.io/revision'] | int }}"
+        rb_template: "{{ item.spec.template }}"
+      loop: "{{ rb_sets.resources }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      when: (item.metadata.annotations['deployment.kubernetes.io/revision'] | int) > (rb_best_rev | int)
+
+    - name: Replace the Deployment's pod template — {{ rb_service }}
+      kubernetes.core.k8s_json_patch:
+        context: "{{ k8s_context }}"
+        kind: Deployment
+        namespace: "{{ namespace }}"
+        name: "{{ rb_service }}"
+        patch:
+          - op: replace
+            path: /spec/template
+            value: >-
+              {{ rb_template | combine({'metadata': rb_template.metadata | combine({'labels':
+                 rb_template.metadata.labels | dict2items | rejectattr('key', 'equalto', 'pod-template-hash')
+                 | items2dict})}) }}
+          - op: add
+            path: /metadata/labels/tatkalguard~1version
+            value: "{{ rb_app }}"
+
+- name: No history for the previous release; re-render it with today's configuration — {{ rb_service }}
+  when: rb_sets.resources | length == 0
+  ansible.builtin.include_role:
+    name: app_service
+  vars:
+    app_name: "{{ rb_service }}"
+    image_tag: "{{ rb_app }}"
+    model_tag: "{{ rb_model }}"
+
+- name: Wait until the rollback has rolled out — {{ rb_service }}
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: Deployment
+    namespace: "{{ namespace }}"
+    name: "{{ rb_service }}"
+  register: rb_rollout
+  until: >-
+    (rb_rollout.resources[0].status.observedGeneration | default(0)) == rb_rollout.resources[0].metadata.generation
+    and (rb_rollout.resources[0].status.updatedReplicas | default(0)) == rb_rollout.resources[0].spec.replicas
+    and (rb_rollout.resources[0].status.readyReplicas | default(0)) == rb_rollout.resources[0].spec.replicas
+    and (rb_rollout.resources[0].status.replicas | default(0)) == rb_rollout.resources[0].spec.replicas
+  retries: "{{ (rollout_timeout_s | int) // 5 }}"
+  delay: 5

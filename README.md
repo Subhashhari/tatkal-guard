@@ -33,8 +33,8 @@ make check    # lint + typecheck + unit + infra tests
 | M10 | Locust simulator | done |
 | M11 | Logging pipeline and Kibana dashboards (compose) | done (screenshots pending, OQ5) |
 | M12 | Vault and Jenkins CI | done locally (GitHub webhook + Docker Hub push pending your accounts) |
-| M13 | Kubernetes deployment with Ansible | code + static checks done; live kind run pending |
-| M14 | Autoscaling and scheduled pre-scaling | pending |
-| M15 | ELK on Kubernetes | pending |
-| M16 | Post-deploy verification and automatic rollback | pending |
+| M13 | Kubernetes deployment with Ansible | done (live on kind: bootstrap, deploy, zero-downtime redeploy with 0 failed probes) |
+| M14 | Autoscaling and scheduled pre-scaling | prescale up/down done live (6 pods in 13 s); 1,000-user surge demo pending (memory, OQ9) |
+| M15 | ELK on Kubernetes | roles + static checks done; live run needs more memory (OQ9) |
+| M16 | Post-deploy verification and automatic rollback | verify + rollback done live on kind (chaos release caught at 9.1 % 5xx, image + config restored); Jenkins-driven run pending (GitHub webhook) |
 | M17 | Hardening, documentation and demo rehearsal | pending |

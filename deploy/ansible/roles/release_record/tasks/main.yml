@@ -11,14 +11,22 @@
   ansible.builtin.set_fact:
     release_old: "{{ (release_live.resources | first).data | default({}) if release_live.resources else {} }}"
 
-- name: Shift current to previous only when the version actually changes
+# The (app, model) pair shifts together, so a rollback restores exactly what ran before; a
+# redeploy of the same pair keeps the record unchanged.
+- name: Shift the current pair to previous when the app or the model changes
+  ansible.builtin.set_fact:
+    release_changed: >-
+      {{ release_old.app_current | default('') != image_tag
+         or release_old.model_current | default('') != model_tag }}
+
+- name: Choose the previous pair
   ansible.builtin.set_fact:
     release_app_previous: >-
-      {{ release_old.app_current | default('') if release_old.app_current | default('') != image_tag
-      else release_old.app_previous | default('') }}
+      {{ release_old.app_current | default('') if release_changed | bool
+         else release_old.app_previous | default('') }}
     release_model_previous: >-
-      {{ release_old.model_current | default('') if release_old.model_current | default('') != model_tag
-      else release_old.model_previous | default('') }}
+      {{ release_old.model_current | default('') if release_changed | bool
+         else release_old.model_previous | default('') }}
 
 - name: Write the release record
   kubernetes.core.k8s:
