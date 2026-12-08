@@ -19,7 +19,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM ${PYTHON_IMAGE}
 ARG GIT_SHA=dev
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app \
-    && mkdir -p /app/model && chown 10001:10001 /app/model
+    && mkdir -p /app/model /var/log/tatkalguard \
+    && chown 10001:10001 /app/model /var/log/tatkalguard
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     SERVICE_NAME=bot-detector VERSION=${GIT_SHA} UVICORN_WORKERS=2 MODEL_DIR=/app/model

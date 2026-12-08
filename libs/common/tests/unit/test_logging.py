@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -80,11 +81,11 @@ def test_level_filtering(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_log_file_receives_copy(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    target = tmp_path / "logs" / "svc.log"
-    configure_logging("svc", "v", "p", log_file=str(target))
+    configure_logging("svc", "v", "p", log_file=str(tmp_path / "logs" / "svc.log"))
     get_logger().info("heartbeat")
     for h in logging.getLogger().handlers:
         h.flush()
+    target = tmp_path / "logs" / f"svc-{os.getpid()}.log"
     assert _lines(target.read_text())[0]["event"] == "heartbeat"
     assert _lines(capsys.readouterr().out)[0]["event"] == "heartbeat"
 

@@ -40,6 +40,8 @@ tg_export_endpoints() {
     export BOT_URL="http://bot-detector:8002"
     export PAYMENT_URL="http://payment-mock:8003"
     export WEB_URL="http://web:8080"
+    export ES_URL="http://elasticsearch:9200"
+    export KIBANA_URL="http://kibana:5601"
   else
     export DATABASE_URL="postgresql+asyncpg://${TG_DB_CREDS}@localhost:55432/tatkal"
     export REDIS_URL="redis://localhost:56379/0"
@@ -49,6 +51,8 @@ tg_export_endpoints() {
     export BOT_URL=""
     export PAYMENT_URL=""
     export WEB_URL="http://localhost:8080"
+    export ES_URL="http://localhost:9200"
+    export KIBANA_URL="http://localhost:5601"
   fi
 }
 

@@ -16,11 +16,15 @@ tg_stack_env
 PROJECT="${TG_PROJECT:-tg-ci-sim}"
 USERS="${SMOKE_USERS:-100}"
 DURATION="${SMOKE_DURATION:-60s}"
-if [ "${TG_KEEP_STACK:-0}" != "1" ]; then
-  trap 'tg_compose_down "$PROJECT"' EXIT
+if [ "${TG_REUSE_STACK:-0}" = "1" ]; then
+  tg_export_endpoints "$([ "${TG_IN_CONTAINER:-0}" = "1" ] && echo container || echo host)"
+else
+  if [ "${TG_KEEP_STACK:-0}" != "1" ]; then
+    trap 'tg_compose_down "$PROJECT"' EXIT
+  fi
+  tg_compose_down "$PROJECT"
+  tg_compose_up "$PROJECT" deploy/compose/docker-compose.yml deploy/compose/docker-compose.e2e.yml
 fi
-tg_compose_down "$PROJECT"
-tg_compose_up "$PROJECT" deploy/compose/docker-compose.yml deploy/compose/docker-compose.e2e.yml
 
 TRAIN_ID="SIM-$(date +%H%M%S)"
 WEB_URL="$WEB_URL" uv run python - "$TRAIN_ID" <<'PY'

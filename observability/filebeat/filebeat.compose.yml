@@ -1,0 +1,22 @@
+# Filebeat for docker compose (plan D19): tail the services' JSON log files from the shared
+# tg-logs named volume. Reading /var/lib/docker/containers is unreliable on Docker Desktop.
+filebeat.inputs:
+  - type: filestream
+    id: tatkalguard-files
+    paths:
+      - /var/log/tatkalguard/*.log
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
+
+processors:
+  - drop_fields:
+      fields: ["agent", "ecs", "input", "host"]
+      ignore_missing: true
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: warning
