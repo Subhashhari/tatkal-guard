@@ -1084,7 +1084,7 @@ Surge windows (`surge.yml`): `[{name: tatkal_ac, open: "10:00"}, {name: tatkal_n
 **concurrency gate** (`tests/concurrency/test_seat_gate.py`), exact procedure:
 1. Admin-create train `GATE-<uuid>` with `total_seats=100` and `tatkal_opens_at = now - 1 min`.
 2. Mint 5,000 admission tokens locally with the compose signing key (distinct `user_id` each), and give each a distinct UUID `Idempotency-Key`. The requests carry human-profile telemetry. The stack runs with `BOT_CHECK_MODE=shadow` and `PAYMENT_FAILURE_RATE=0`.
-3. Create 5,000 coroutines that each wait on one `asyncio.Event`, then set it so all are released at once. Use `httpx.AsyncClient(limits=Limits(max_connections=1000), timeout=60)` against booking-api directly (port 18000, bypassing nginx).
+3. Create 5,000 coroutines that each wait on one `asyncio.Event`, then set it so all are released at once. Use 1,000 connections in total, sharded over 20 `httpx.AsyncClient(limits=Limits(max_connections=50), timeout=60)` pools (a single 1,000-connection httpx pool makes the test client CPU-bound), against booking-api directly (port 18000, bypassing nginx).
 4. Assert: exactly 100 responses are 201; the other 4,900 are 409 with code `SOLD_OUT` or `SEATS_EXHAUSTED`; zero 5xx; zero transport errors; the 100 `seat_no` values are exactly `{1..100}`; `GET /v1/admin/invariants` returns `ok=true`; a SQL query on the DB confirms 100 `CONFIRMED` bookings, 100 `BOOKED` seats and 0 `HELD` seats for the train.
 5. Re-send 50 of the successful requests with the same idempotency keys: each must return 201 with the identical `booking_id`. The booking count must still be 100.
 6. Write `reports/concurrency-gate.json` (counts, durations, p50/p95 latency). Jenkins archives it.

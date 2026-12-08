@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # queue-service image. Build from the repo root (workspace libs are needed):
 #   docker build -f services/queue-service/Dockerfile --build-arg GIT_SHA=$(git rev-parse --short HEAD) .
 ARG PYTHON_IMAGE=python:3.12.16-slim
@@ -11,7 +12,8 @@ ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON=/usr/local/bin/python3 UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /src
 COPY . .
-RUN uv sync --frozen --no-dev --no-editable --package queue-service
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable --package queue-service
 
 FROM ${PYTHON_IMAGE}
 ARG GIT_SHA=dev
@@ -19,7 +21,8 @@ RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     SERVICE_NAME=queue-service VERSION=${GIT_SHA} UVICORN_WORKERS=2
-LABEL org.opencontainers.image.title="tatkalguard-queue-service" \
+LABEL tatkalguard.project="tatkalguard" \
+      org.opencontainers.image.title="tatkalguard-queue-service" \
       org.opencontainers.image.revision="${GIT_SHA}"
 WORKDIR /app
 USER 10001:10001
