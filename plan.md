@@ -472,8 +472,8 @@ tatkal-guard/
 │   └── ansible/
 │       ├── ansible.cfg
 │       ├── requirements.yml             # kubernetes.core, community.hashi_vault (pinned)
-│       ├── inventory/hosts.yml          # localhost, connection=local
-│       ├── group_vars/all/
+│       ├── inventory/hosts.yml          # localhost, connection=local (group_vars sit beside it)
+│       ├── inventory/group_vars/all/
 │       │   ├── main.yml                 # namespace, registry, image_tag default, vault addr/paths
 │       │   ├── services.yml             # per-service: port, replicas, resources, hpa bounds, env
 │       │   └── surge.yml                # Tatkal windows: open times, prescale lead, surge minReplicas
@@ -1035,7 +1035,7 @@ KV v2 mount `secret/`:
 
 AppRole `jenkins` → policy `jenkins.hcl`: `read` on `secret/data/tatkalguard/*`. Jenkins stores only `VAULT_ROLE_ID` / `VAULT_SECRET_ID` as credentials. `bootstrap.sh` generates random values for every secret except Docker Hub, which it reads interactively once.
 
-### 5.9 Kubernetes resources (defaults in `group_vars/all/services.yml`)
+### 5.9 Kubernetes resources (defaults in `inventory/group_vars/all/services.yml`)
 
 | Service | Replicas (base) | HPA min/max (normal) | Surge minReplicas | CPU req/limit | Mem req/limit |
 |---|---|---|---|---|---|
@@ -1279,7 +1279,7 @@ The dates are checkpoints. If a checkpoint slips by more than one day, record it
   1. `verify_release.py` steps: (a) wait until all deployments report `updatedReplicas == replicas` with the new image; (b) seed train `VERIFY-<sha>` with 50 seats, opening now; (c) smoke flow (join → admitted → book) passes; (d) run an in-process load burst (300 human-profile booking attempts via httpx, concurrency 50) on the verify train; (e) invariants `ok=true` for **all** trains; (f) wait 30 s for log ingestion, then query ES for the window since deploy start: 5xx ratio of `http_request` events from the new `version` ≤ `MAX_ERROR_RATE` (default 0.02, minimum 200 requests, else use the burst's own measured ratio); (g) emit `release_verified` or `release_verification_failed` with the reasons; exit 0/1.
   2. Role `ops_job` (generic: create Job from the ops image with args, wait up to timeout, fetch logs, register rc). Playbooks `verify.yml`, `event.yml` (wraps `ops_job` to run `tatkal_ops.events`) and `rollback.yml` (read `app_previous`/`model_previous` from `tatkalguard-release`; if empty → fail loudly; run `deploy.yml` logic with `image_tag=app_previous model_tag=model_previous` and skip migrations; swap the ConfigMap; emit `rollback_triggered --from <app_current> --to <app_previous> --reason <text>`). `verify_release.py` additionally asserts that bot-detector's `GET /v1/model` reports `MODEL_TAG`.
   3. Jenkins: stage `Verify release` (main only). In `post { failure }`: if `env.DEPLOY_STARTED == 'true'` → `bash scripts/ci/rollback.sh`. In `post { success }` **and** `post { unstable }` (both on main, after verification passed): emit `release_deployed`, then run `bash scripts/ci/promote-model.sh`. With `MODEL_STATUS=candidate` it retags `:champion` and emits `model_promoted`. With `rejected` it emits `model_rejected` (with metrics from `ml/artifacts/gate.json`). A rolled-back release never promotes its model.
-  4. `scripts/demo/break_release.sh`: commit a change to `group_vars/all/services.yml` setting `CHAOS_ERROR_RATE: 0.3` for booking-api on a demo branch merged to main. CI passes (CI stacks don't use that var), the deploy happens, verification fails, and rollback restores the previous version.
+  4. `scripts/demo/break_release.sh`: commit a change to `inventory/group_vars/all/services.yml` setting `CHAOS_ERROR_RATE: 0.3` for booking-api on a demo branch merged to main. CI passes (CI stacks don't use that var), the deploy happens, verification fails, and rollback restores the previous version.
 - **Files:** `tools/ops/src/tatkal_ops/{verify_release,invariants,es_queries,events}.py`, `deploy/ansible/roles/ops_job/**`, `deploy/ansible/playbooks/{verify,rollback,event}.yml`, `scripts/ci/{rollback,promote-model}.sh`, `Jenkinsfile`, scripts.
 - **Tests:** unit (verify_release decision logic with mocked HTTP/ES/K8s: passes on a healthy release; fails on oversell, on error rate 3 %, on a wrong model version, and when the rollout is incomplete; `promote-model.sh` with a stub `docker` for candidate vs rejected); infra (playbook syntax check, rollback uses `app_previous` and `model_previous`).
 - **Acceptance:** running `break_release.sh` makes Jenkins deploy, verification fail and rollback complete automatically. Afterwards `GET /version` shows the previous SHA, Kibana's "Releases, rollbacks & models" panel shows `rollback_triggered`, and the build is marked FAILED. A build with `ML_LABEL_NOISE=0.35` deploys new app code with the unchanged champion model, ends UNSTABLE, and shows `model_rejected` in Kibana. The next normal build ends SUCCESS and shows `model_promoted`.

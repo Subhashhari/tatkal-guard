@@ -31,17 +31,36 @@
     namespace='kube-system', resource_name='metrics-server', kubeconfig_context=k8s_context)
     .spec.template.spec.containers[0].args)
 
-- name: Wait for the ingress controller and metrics-server to be available
+- name: Pin the ingress controller to the node that owns the localhost:8088 port mapping
+  kubernetes.core.k8s_json_patch:
+    context: "{{ k8s_context }}"
+    kind: Deployment
+    namespace: ingress-nginx
+    name: ingress-nginx-controller
+    patch:
+      - op: add
+        path: /spec/template/spec/nodeSelector/ingress-ready
+        value: "true"
+
+- name: Wait until the ingress controller and metrics-server have finished rolling out
   kubernetes.core.k8s_info:
     context: "{{ k8s_context }}"
     kind: Deployment
     namespace: "{{ item.ns }}"
     name: "{{ item.name }}"
-    wait: true
-    wait_condition:
-      type: Available
-      status: "True"
-    wait_timeout: 300
+  register: addon_rollout
+  until: >-
+    addon_rollout.resources | length == 1
+    and (addon_rollout.resources[0].status.observedGeneration | default(0))
+        == addon_rollout.resources[0].metadata.generation
+    and (addon_rollout.resources[0].status.updatedReplicas | default(0))
+        == addon_rollout.resources[0].spec.replicas
+    and (addon_rollout.resources[0].status.availableReplicas | default(0))
+        == addon_rollout.resources[0].spec.replicas
+    and (addon_rollout.resources[0].status.replicas | default(0))
+        == addon_rollout.resources[0].spec.replicas
+  retries: 60
+  delay: 5
   loop:
     - {ns: ingress-nginx, name: ingress-nginx-controller}
     - {ns: kube-system, name: metrics-server}

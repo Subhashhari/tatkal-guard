@@ -44,6 +44,8 @@ services:
       PAYMENT_URL: http://payment-mock:8003
       BOT_CHECK_MODE: enforce
       CHAOS_ERROR_RATE: "0.0"
+      TRUST_SIM_CLIENT_IP: "{{ simulator_flag }}"
+      SIM_LABEL_LOGGING: "{{ simulator_flag }}"
   queue-service:
     port: 8001
     replicas: 2
@@ -54,6 +56,7 @@ services:
       REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/0"
       BOOKING_API_URL: http://booking-api:8000
       ADMIT_RATE_PER_SEC: "50"
+      TRUST_SIM_CLIENT_IP: "{{ simulator_flag }}"
   web:
     port: 8080
     replicas: 2

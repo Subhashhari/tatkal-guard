@@ -10,3 +10,8 @@
     - role: postgres
     - role: redis
     - role: ingress
+
+# Logging pipeline (plan M15). Needs about 4 GiB more memory; skip with -e with_observability=false.
+- name: Deploy the logging pipeline
+  ansible.builtin.import_playbook: observability.yml
+  when: with_observability | default(true) | bool

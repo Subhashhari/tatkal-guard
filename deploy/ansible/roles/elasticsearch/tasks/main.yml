@@ -1,0 +1,20 @@
+# Single-node Elasticsearch (plan M15) and the tatkalguard-logs index template.
+- name: Apply Elasticsearch (Service, StatefulSet with a 10 Gi PVC) and wait until it is ready
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: elasticsearch.yaml.j2
+    wait: true
+    wait_timeout: 600
+
+- name: Load the index template (Job from the ops image) — {{ image_tag }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    template: setup-job.yaml.j2
+    wait: true
+    wait_condition:
+      type: Complete
+      status: "True"
+    wait_timeout: 300

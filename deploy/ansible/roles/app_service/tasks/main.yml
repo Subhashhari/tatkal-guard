@@ -10,6 +10,21 @@
   ansible.builtin.set_fact:
     app_replicas: "{{ (app_live.resources | first).spec.replicas if app_live.resources else app_cfg.replicas }}"
 
+- name: Read the live HPA so a deploy during a Tatkal window keeps the prescaled minimum — {{ app_name }}
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: HorizontalPodAutoscaler
+    api_version: autoscaling/v2
+    namespace: "{{ namespace }}"
+    name: "{{ app_name }}"
+  register: app_hpa_live
+
+- name: Choose the HPA minimum — {{ app_name }}
+  ansible.builtin.set_fact:
+    app_hpa_min: >-
+      {{ [app_hpa_base_min | int,
+          ((app_hpa_live.resources | first).spec.minReplicas | int) if app_hpa_live.resources else 0] | max }}
+
 - name: Apply Service, PDB and HPA — {{ app_name }}
   kubernetes.core.k8s:
     context: "{{ k8s_context }}"

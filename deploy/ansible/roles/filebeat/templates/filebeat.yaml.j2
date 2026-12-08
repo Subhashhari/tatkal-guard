@@ -1,0 +1,179 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: filebeat
+  namespace: {{ obs_namespace }}
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+---
+# Autodiscover and add_kubernetes_metadata need to read pods, namespaces and nodes; read-only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tatkalguard-filebeat
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "namespaces", "nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tatkalguard-filebeat
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tatkalguard-filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: {{ obs_namespace }}
+---
+# Leader-election lease for the kubernetes autodiscover provider, in its own namespace only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: filebeat
+  namespace: {{ obs_namespace }}
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: filebeat
+  namespace: {{ obs_namespace }}
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: filebeat
+subjects:
+  - kind: ServiceAccount
+    name: filebeat
+    namespace: {{ obs_namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebeat-config
+  namespace: {{ obs_namespace }}
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+data:
+  filebeat.yml: |
+    # Only containers in the app namespace; each line is the service's JSON log (plan D19).
+    filebeat.autodiscover:
+      providers:
+        - type: kubernetes
+          node: ${NODE_NAME}
+          namespace: {{ namespace }}
+          hints.enabled: false
+          templates:
+            - config:
+                - type: filestream
+                  id: tatkalguard-${data.kubernetes.container.id}
+                  prospector.scanner.symlinks: true
+                  paths:
+                    - /var/log/containers/*-${data.kubernetes.container.id}.log
+                  parsers:
+                    - container: ~
+                    - ndjson:
+                        target: ""
+                        overwrite_keys: true
+                        add_error_key: true
+    processors:
+      - drop_fields:
+          fields: ["agent", "ecs", "input", "host", "log", "stream", "container", "kubernetes", "orchestrator"]
+          ignore_missing: true
+    output.logstash:
+      hosts: ["logstash:5044"]
+    logging.level: warning
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: filebeat
+  namespace: {{ obs_namespace }}
+  labels:
+    app.kubernetes.io/name: filebeat
+    app.kubernetes.io/part-of: tatkalguard
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: filebeat
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: filebeat
+        app.kubernetes.io/part-of: tatkalguard
+      annotations:
+        tatkalguard/config-version: "{{ elastic_version }}"
+    spec:
+      serviceAccountName: filebeat
+      terminationGracePeriodSeconds: 30
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: filebeat
+          image: "docker.elastic.co/beats/filebeat:{{ elastic_version }}"
+          args: ["-c", "/etc/filebeat.yml", "-e", "--strict.perms=false"]
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          resources:
+            requests: {cpu: "{{ filebeat_resources.cpu_request }}", memory: "{{ filebeat_resources.mem_request }}"}
+            limits: {cpu: "{{ filebeat_resources.cpu_limit }}", memory: "{{ filebeat_resources.mem_limit }}"}
+          securityContext:
+            # Reading other containers' log files on the node needs root (read-only mounts).
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["DAC_READ_SEARCH"]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/filebeat.yml
+              subPath: filebeat.yml
+              readOnly: true
+            - name: data
+              mountPath: /usr/share/filebeat/data
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: filebeat-config
+        - name: data
+          hostPath:
+            path: /var/lib/tatkalguard-filebeat
+            type: DirectoryOrCreate
+        - name: varlog
+          hostPath:
+            path: /var/log

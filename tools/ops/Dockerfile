@@ -19,7 +19,10 @@ FROM ${PYTHON_IMAGE}
 ARG GIT_SHA=dev
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app
 COPY --from=build /app/.venv /app/.venv
-COPY observability/kibana/saved_objects.ndjson /app/kibana/saved_objects.ndjson
+# ELK setup Jobs (plan M15) run observability/setup_elk.py with its template and saved objects.
+COPY observability/setup_elk.py /app/observability/setup_elk.py
+COPY observability/elasticsearch/index_template.json /app/observability/elasticsearch/index_template.json
+COPY observability/kibana/saved_objects.ndjson /app/observability/kibana/saved_objects.ndjson
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 VERSION=${GIT_SHA}
 LABEL tatkalguard.project="tatkalguard" \
       org.opencontainers.image.title="tatkalguard-ops" \

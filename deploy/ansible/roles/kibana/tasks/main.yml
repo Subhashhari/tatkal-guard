@@ -1,0 +1,10 @@
+# Kibana at http://localhost:8088/kibana/ (plan M15). The Ingress lives in obs_namespace beside
+# the Service; ingress-nginx merges it with the app's "/" rule (longest prefix wins).
+- name: Apply Kibana (Service, Deployment, /kibana Ingress) and wait until it is ready
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: kibana.yaml.j2
+    wait: true
+    wait_timeout: 600

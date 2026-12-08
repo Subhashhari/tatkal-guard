@@ -1,11 +1,8 @@
-- name: Apply PostgreSQL (StatefulSet, PVC, Service)
+- name: Apply PostgreSQL (StatefulSet, PVC, Service) and wait until its replica is ready
   kubernetes.core.k8s:
     context: "{{ k8s_context }}"
     state: present
     apply: true
     template: postgres.yaml.j2
     wait: true
-    wait_condition:
-      type: Ready
-      status: "True"
     wait_timeout: 300
