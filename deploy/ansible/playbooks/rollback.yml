@@ -1,0 +1,48 @@
+# Automatic rollback (plan M16): redeploy app_previous / model_previous from the release record,
+# without migrations, then log rollback_triggered.
+#   uv run ansible-playbook playbooks/rollback.yml [-e rollback_reason="verification failed"]
+- name: Choose the release to roll back to
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Read the release record
+      kubernetes.core.k8s_info:
+        context: "{{ k8s_context }}"
+        kind: ConfigMap
+        namespace: "{{ namespace }}"
+        name: tatkalguard-release
+      register: rollback_record
+
+    - name: Fail loudly when there is nothing to roll back to
+      ansible.builtin.assert:
+        that:
+          - rollback_record.resources | length == 1
+          - rollback_record.resources[0].data.app_previous | default('') | length > 0
+        fail_msg: >-
+          No previous release in ConfigMap tatkalguard-release; cannot roll back automatically.
+          Redeploy a known-good SHA with scripts/ci/deploy.sh.
+
+    - name: Remember the versions to move from and to
+      ansible.builtin.set_fact:
+        rollback_from_app: "{{ rollback_record.resources[0].data.app_current }}"
+        rollback_to_app: "{{ rollback_record.resources[0].data.app_previous }}"
+        rollback_to_model: >-
+          {{ rollback_record.resources[0].data.model_previous
+             | default(rollback_record.resources[0].data.model_current, true) }}
+
+- name: Redeploy the previous release
+  ansible.builtin.import_playbook: deploy.yml
+  vars:
+    image_tag: "{{ hostvars['localhost'].rollback_to_app }}"
+    model_tag: "{{ hostvars['localhost'].rollback_to_model }}"
+    skip_migrations: true
+
+- name: Record the rollback
+  ansible.builtin.import_playbook: event.yml
+  vars:
+    event: rollback_triggered
+    image_tag: "{{ hostvars['localhost'].rollback_to_app }}"
+    from_version: "{{ hostvars['localhost'].rollback_from_app }}"
+    to_version: "{{ hostvars['localhost'].rollback_to_app }}"
+    model_version: "{{ hostvars['localhost'].rollback_to_model }}"
+    reasons: ["{{ rollback_reason | default('post-deploy verification failed') }}"]

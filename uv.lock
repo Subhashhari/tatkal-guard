@@ -2050,6 +2050,7 @@ dependencies = [
     { name = "httpx" },
     { name = "kubernetes" },
     { name = "pyyaml" },
+    { name = "tatkal-behavior" },
     { name = "tatkal-common" },
     { name = "tatkal-contracts" },
 ]
@@ -2059,6 +2060,7 @@ requires-dist = [
     { name = "httpx", specifier = "==0.29.0" },
     { name = "kubernetes", specifier = "==37.0.3" },
     { name = "pyyaml", specifier = "==6.0.4" },
+    { name = "tatkal-behavior", editable = "libs/behavior" },
     { name = "tatkal-common", editable = "libs/common" },
     { name = "tatkal-contracts", editable = "libs/contracts" },
 ]

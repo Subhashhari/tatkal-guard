@@ -1,0 +1,18 @@
+# Post-deploy verification (plan M16): run tatkal_ops.verify_release in the cluster.
+#   uv run ansible-playbook playbooks/verify.yml -e image_tag=<sha> -e model_tag=<sha> \
+#       -e deploy_started_at=<ISO-8601>
+# Fails (so Jenkins rolls back) unless the Job ends with release_verified.
+- name: Verify the deployed TatkalGuard release
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Run verify_release — {{ image_tag }}
+      ansible.builtin.include_role:
+        name: ops_job
+      vars:
+        ops_job_name: verify-{{ image_tag }}
+        ops_job_timeout_s: 900
+        ops_job_args: "{{ ['tatkal_ops.verify_release', '--image-tag', image_tag, '--model-tag', model_tag]
+                          + (['--since', deploy_started_at] if deploy_started_at | default('') else []) }}"
+        ops_job_env:
+          - {name: MAX_ERROR_RATE, value: "{{ lookup('ansible.builtin.env', 'MAX_ERROR_RATE', default='0.02') }}"}
