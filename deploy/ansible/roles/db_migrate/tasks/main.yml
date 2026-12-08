@@ -1,0 +1,16 @@
+- name: Run Alembic migrations and wait for completion — {{ image_tag }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    template: migrate-job.yaml.j2
+    wait: true
+    wait_condition:
+      type: Complete
+      status: "True"
+    wait_timeout: 300
+  register: migrate_job
+
+- name: Fail if the migration Job failed
+  ansible.builtin.assert:
+    that: migrate_job.result.status.failed | default(0) == 0
+    fail_msg: "migrate-{{ image_tag }} failed; see kubectl -n {{ namespace }} logs job/migrate-{{ image_tag }}"

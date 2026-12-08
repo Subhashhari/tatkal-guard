@@ -1,0 +1,7 @@
+# Tatkal windows (plan §5.9): pre-scale before opening, scale back after the rush (M14).
+surge_timezone: Asia/Kolkata
+prescale_lead_minutes: 5
+surge_duration_minutes: 30
+surge_windows:
+  - {name: tatkal_ac, open: "10:00"}
+  - {name: tatkal_non_ac, open: "11:00"}

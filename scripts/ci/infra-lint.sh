@@ -17,10 +17,13 @@ tg_log "yamllint"
 uv run yamllint -s .
 
 if [ -d deploy/ansible/playbooks ]; then
+  # shellcheck source=lib/ansible.sh
+  . "$(dirname "$0")/lib/ansible.sh"
+  tg_ansible_collections
   tg_log "ansible-lint + syntax-check"
-  (cd deploy/ansible && uv run ansible-lint)
+  (cd deploy/ansible && uv run ansible-lint --offline -c "$TG_ROOT/.ansible-lint" playbooks roles)
   for pb in deploy/ansible/playbooks/*.yml; do
-    (cd deploy/ansible && uv run ansible-playbook --syntax-check "playbooks/$(basename "$pb")")
+    (cd deploy/ansible && uv run ansible-playbook --syntax-check "playbooks/$(basename "$pb")" >/dev/null)
   done
 fi
 

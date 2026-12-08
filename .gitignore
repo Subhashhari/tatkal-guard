@@ -29,3 +29,6 @@ Thumbs.db
 
 # Local reference material (course PDF)
 *.pdf
+
+# Ansible collections installed by scripts/ci/setup.sh
+deploy/ansible/collections/

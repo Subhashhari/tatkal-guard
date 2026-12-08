@@ -1,0 +1,6 @@
+- name: Apply the path-based Ingress (http://localhost:8088/)
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: ingress.yaml.j2

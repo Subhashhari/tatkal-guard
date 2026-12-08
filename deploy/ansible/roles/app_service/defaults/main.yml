@@ -1,0 +1,8 @@
+# Inputs: app_name (key of `services`), plus the global image_tag / model_tag / registry.
+app_cfg: "{{ services[app_name] }}"
+app_health_path: "{{ app_cfg.health_path | default('/health/live') }}"
+app_ready_path: "{{ app_cfg.ready_path | default('/health/ready') }}"
+app_run_as_user: "{{ app_cfg.run_as_user | default(10001) }}"
+app_read_only_root: "{{ app_cfg.read_only_root | default(true) }}"
+app_model_init: "{{ app_cfg.model_init | default(false) }}"
+app_hpa_min: "{{ app_cfg.hpa.min }}"

@@ -1,0 +1,8 @@
+- name: Apply Redis (Deployment, Service)
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: redis.yaml.j2
+    wait: true
+    wait_timeout: 300
