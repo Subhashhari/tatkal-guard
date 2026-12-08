@@ -1,0 +1,56 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ ops_job_name }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: ops-job
+    app.kubernetes.io/part-of: tatkalguard
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: {{ ops_job_timeout_s }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ops-job
+        tatkalguard/ops-job: {{ ops_job_name }}
+    spec:
+      serviceAccountName: ops
+      restartPolicy: Never
+{% if registry != 'local' %}
+      imagePullSecrets:
+        - name: dockerhub-pull
+{% endif %}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ops
+          image: "{{ registry }}/tatkalguard-ops:{{ ops_job_image_tag }}"
+          imagePullPolicy: {{ image_pull_policy }}
+          args: {{ ops_job_args | to_json }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ADMIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tatkalguard-app
+                  key: admin_api_key
+{% for e in ops_job_env %}
+            - name: {{ e.name }}
+              value: {{ e.value | string | to_json }}
+{% endfor %}
+          resources:
+            requests: {cpu: 200m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

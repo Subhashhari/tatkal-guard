@@ -1,0 +1,61 @@
+# Run one ops CLI as a Job, wait for it, show its log and set ops_job_rc (0 = succeeded).
+- name: Apply the ops ServiceAccount and Role
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: rbac.yaml.j2
+
+- name: Remove an earlier Job with the same name — {{ ops_job_name }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: absent
+    kind: Job
+    api_version: batch/v1
+    namespace: "{{ namespace }}"
+    name: "{{ ops_job_name }}"
+    delete_options:
+      propagationPolicy: Foreground
+    wait: true
+
+- name: Start the Job — {{ ops_job_name }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    template: job.yaml.j2
+
+- name: Wait until the Job finishes — {{ ops_job_name }}
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: Job
+    api_version: batch/v1
+    namespace: "{{ namespace }}"
+    name: "{{ ops_job_name }}"
+  register: ops_job_state
+  until: >-
+    ops_job_state.resources | length == 1
+    and ((ops_job_state.resources[0].status.succeeded | default(0)) > 0
+         or (ops_job_state.resources[0].status.failed | default(0)) > 0)
+  retries: "{{ (ops_job_timeout_s | int) // 5 + 6 }}"
+  delay: 5
+
+- name: Fetch the Job's log — {{ ops_job_name }}
+  kubernetes.core.k8s_log:
+    context: "{{ k8s_context }}"
+    namespace: "{{ namespace }}"
+    label_selectors: ["tatkalguard/ops-job={{ ops_job_name }}"]
+  register: ops_job_log
+  failed_when: false
+
+- name: Show the Job's log — {{ ops_job_name }}
+  ansible.builtin.debug:
+    msg: "{{ ops_job_log.log_lines | default([]) }}"
+
+- name: Record the exit status — {{ ops_job_name }}
+  ansible.builtin.set_fact:
+    ops_job_rc: "{{ 0 if (ops_job_state.resources[0].status.succeeded | default(0)) > 0 else 1 }}"
+
+- name: Fail when the Job failed — {{ ops_job_name }}
+  ansible.builtin.fail:
+    msg: "{{ ops_job_name }} failed; see the log above"
+  when: ops_job_fail_on_error | bool and ops_job_rc | int != 0
