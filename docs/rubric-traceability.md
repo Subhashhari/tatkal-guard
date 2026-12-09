@@ -14,10 +14,10 @@ Status values:
 | # | Requirement | Implemented in | Demo step | Status |
 |---|---|---|---|---|
 | R1 | Version control with Git and GitHub | this repository; one commit per milestone on `main` | 1 | Verified: M0–M16 pushed to GitHub |
-| R2 | Jenkins with *GitHub hook trigger for GITScm polling* | [infra/jenkins/jobs.groovy](../infra/jenkins/jobs.groovy) (`githubPush()`), [scripts/dev/tunnel.sh](../scripts/dev/tunnel.sh) (ngrok container) | 2 | Pending: tunnel works (Jenkins answers through it); webhook to be added in GitHub |
-| R3 | Jenkins pipeline fetches and builds the code | [Jenkinsfile](../Jenkinsfile), one script per stage in [scripts/ci/](../scripts/ci/), Jenkins configured as code ([infra/jenkins/casc.yaml](../infra/jenkins/casc.yaml)) | 2, 3 | Verified locally (M12: full pipeline through Trivy) |
+| R2 | Jenkins with *GitHub hook trigger for GITScm polling* | [infra/jenkins/jobs.groovy](../infra/jenkins/jobs.groovy) (`githubPush()`), [scripts/dev/tunnel.sh](../scripts/dev/tunnel.sh) (ngrok container) | 2 | Verified: `git push` → GitHub webhook → "Started by GitHub push" (builds #1, #2) |
+| R3 | Jenkins pipeline fetches and builds the code | [Jenkinsfile](../Jenkinsfile), one script per stage in [scripts/ci/](../scripts/ci/), Jenkins configured as code ([infra/jenkins/casc.yaml](../infra/jenkins/casc.yaml)) | 2, 3 | Verified: build #2 green in 29 min (first run without a registry cache) |
 | R4 | Automated tests | unit (`make test-unit`, coverage gate 85 %), integration, E2E, concurrency gate, ML quality gate; JUnit and coverage published in Jenkins | 3 | Verified: `make check` and every suite green |
-| R5 | Push images to Docker Hub | [scripts/ci/push.sh](../scripts/ci/push.sh): multi-arch (`linux/amd64`, `linux/arm64`), tags = commit SHA, credentials from Vault | 8 | Pending: credentials now in Vault; first push with the next Jenkins run |
+| R5 | Push images to Docker Hub | [scripts/ci/push.sh](../scripts/ci/push.sh): multi-arch (`linux/amd64`, `linux/arm64`), tags = commit SHA, credentials from Vault | 8 | Verified: `docker.io/subhashh2005/tatkalguard-*:dbfd3b3`, both platforms in every manifest |
 | R6 | Deploy to the target system | Ansible [deploy.yml](../deploy/ansible/playbooks/deploy.yml) → kind cluster, app at http://localhost:8088 | 6, 7 | Verified on kind (M13) |
 | R7 | Changes visible on refresh | rolling update; footer shows `Release <sha>`; [zero_downtime_probe.sh](../scripts/demo/zero_downtime_probe.sh) | 7 | Verified on kind: 2,830 probe requests, 0 failed |
 | R8 | Docker and Docker Compose | a Dockerfile per service; [deploy/compose/](../deploy/compose/) stacks for dev, integration, E2E, the concurrency gate and ELK | 3 | Verified (M4–M11) |
@@ -38,15 +38,13 @@ Status values:
 
 | # | Requirement | Implemented in | Demo step | Status |
 |---|---|---|---|---|
-| R16 | Innovation | **Concurrency gate**: 5,000 simultaneous requests on 100 seats must give exactly 100 bookings ([tests/concurrency/](../tests/concurrency/)).<br>**ML quality gate** ([ml/gates.yaml](../ml/gates.yaml)).<br>**Time-zone-aware pre-scaling** (CronJobs in Asia/Kolkata).<br>**Invariant-based post-deploy verification with automatic rollback** ([verify_release.py](../tools/ops/src/tatkal_ops/verify_release.py), [rollback.yml](../deploy/ansible/playbooks/rollback.yml)).<br>**Detector-accuracy panel** from simulation labels. | 3, 8, 10, 11, 12 | Verified: gate 100/100 with 0 duplicates; pre-scale to 6 pods in 13 s; a broken release caught at 9.1 % 5xx and rolled back on kind. Rollback through Jenkins pending (R2) |
-| R17 | Domain-specific: MLOps and DevSecOps | **MLOps**: retrain on every build, quality gate, champion/challenger promotion with Docker Hub as the model registry ([promote-model.sh](../scripts/ci/promote-model.sh)), model version recorded per release and restored on rollback.<br>**DevSecOps**: Vault, gitleaks, Trivy, non-root containers with read-only root filesystems where feasible, bot defence. | 3, 4, 8, 9 | Verified locally: UNSTABLE path with `ML_LABEL_NOISE=0.35`; promotion logic unit-tested. Live `model_promoted` with Docker Hub pending (R5) |
+| R16 | Innovation | **Concurrency gate**: 5,000 simultaneous requests on 100 seats must give exactly 100 bookings ([tests/concurrency/](../tests/concurrency/)).<br>**ML quality gate** ([ml/gates.yaml](../ml/gates.yaml)).<br>**Time-zone-aware pre-scaling** (CronJobs in Asia/Kolkata).<br>**Invariant-based post-deploy verification with automatic rollback** ([verify_release.py](../tools/ops/src/tatkal_ops/verify_release.py), [rollback.yml](../deploy/ansible/playbooks/rollback.yml)).<br>**Detector-accuracy panel** from simulation labels. | 3, 8, 10, 11, 12 | Verified: gate 100 created / 4,900 sold out / 0 5xx in 24 s (build #2); pre-scale to 6 pods in 13 s; verification passed in build #2; a broken release caught at 9.1 % 5xx and rolled back on kind. Rollback through Jenkins not yet demonstrated |
+| R17 | Domain-specific: MLOps and DevSecOps | **MLOps**: retrain on every build, quality gate, champion/challenger promotion with Docker Hub as the model registry ([promote-model.sh](../scripts/ci/promote-model.sh)), model version recorded per release and restored on rollback.<br>**DevSecOps**: Vault, gitleaks, Trivy, non-root containers with read-only root filesystems where feasible, bot defence. | 3, 4, 8, 9 | Verified: build #2 promoted model dbfd3b3 to `:champion` on Docker Hub (`model_promoted`); gitleaks and Trivy gates pass; UNSTABLE path verified locally with `ML_LABEL_NOISE=0.35` |
 
 ## What is still pending
 
 | Item | Needs | Rows |
 |---|---|---|
-| GitHub webhook → Jenkins | adding the webhook in GitHub (the tunnel runs) | R2 |
-| First multi-arch push and model promotion on Docker Hub | the Jenkins run (credentials are in Vault) | R5, R17 |
-| Jenkins-driven deploy, verification and rollback | the two items above | R16 |
+| Rollback driven by Jenkins (`break_release.sh` + push) and the UNSTABLE model build in Jenkins | a demo rehearsal | R16, R17 |
 | Kibana screenshots in `docs/screenshots/` | a person with a browser | R11 |
 | Rehearsal on the Apple Silicon Mac | the Mac | all |
