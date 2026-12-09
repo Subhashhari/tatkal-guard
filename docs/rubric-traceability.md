@@ -14,7 +14,7 @@ Status values:
 | # | Requirement | Implemented in | Demo step | Status |
 |---|---|---|---|---|
 | R1 | Version control with Git and GitHub | this repository; one commit per milestone on `main` | 1 | Verified: M0–M16 pushed to GitHub |
-| R2 | Jenkins with *GitHub hook trigger for GITScm polling* | [infra/jenkins/jobs.groovy](../infra/jenkins/jobs.groovy) (`githubPush()`), [scripts/dev/tunnel.sh](../scripts/dev/tunnel.sh) (ngrok) | 2 | Pending: webhook needs the ngrok token |
+| R2 | Jenkins with *GitHub hook trigger for GITScm polling* | [infra/jenkins/jobs.groovy](../infra/jenkins/jobs.groovy) (`githubPush()`), [scripts/dev/tunnel.sh](../scripts/dev/tunnel.sh) (ngrok container) | 2 | Pending: tunnel works (Jenkins answers through it); webhook to be added in GitHub |
 | R3 | Jenkins pipeline fetches and builds the code | [Jenkinsfile](../Jenkinsfile), one script per stage in [scripts/ci/](../scripts/ci/), Jenkins configured as code ([infra/jenkins/casc.yaml](../infra/jenkins/casc.yaml)) | 2, 3 | Verified locally (M12: full pipeline through Trivy) |
 | R4 | Automated tests | unit (`make test-unit`, coverage gate 85 %), integration, E2E, concurrency gate, ML quality gate; JUnit and coverage published in Jenkins | 3 | Verified: `make check` and every suite green |
 | R5 | Push images to Docker Hub | [scripts/ci/push.sh](../scripts/ci/push.sh): multi-arch (`linux/amd64`, `linux/arm64`), tags = commit SHA, credentials from Vault | 8 | Pending: credentials now in Vault; first push with the next Jenkins run |
@@ -23,7 +23,7 @@ Status values:
 | R8 | Docker and Docker Compose | a Dockerfile per service; [deploy/compose/](../deploy/compose/) stacks for dev, integration, E2E, the concurrency gate and ELK | 3 | Verified (M4–M11) |
 | R9 | Ansible playbooks | [deploy/ansible/playbooks/](../deploy/ansible/playbooks/): bootstrap, deploy, verify, rollback, event, observability | 5, 7, 10 | Verified on kind (deploy, verify, rollback) |
 | R10 | Kubernetes orchestration and scaling | generic [app_service](../deploy/ansible/roles/app_service/) role (Deployment, Service, PDB, HPA); [prescale](../deploy/ansible/roles/prescale/) CronJobs | 11 | Verified on kind (M14) |
-| R11 | ELK: logs → Kibana dashboard | Filebeat → Logstash → Elasticsearch → Kibana; [observability/](../observability/), roles `elasticsearch`, `logstash`, `kibana`, `filebeat`, `kibana_dashboards` | 12 | Verified on Compose (M11, every panel has data). On Kubernetes, pending memory (OQ9). Screenshots pending (OQ5) |
+| R11 | ELK: logs → Kibana dashboard | Filebeat → Logstash → Elasticsearch → Kibana; [observability/](../observability/), roles `elasticsearch`, `logstash`, `kibana`, `filebeat`, `kibana_dashboards` | 12 | Verified on Compose (M11) and on kind (M15): 371,000 documents from a 1,000-user surge, `check_dashboard_data.py` passes for all 9 panels. Screenshots pending (OQ5) |
 
 ## Advanced features
 
@@ -45,9 +45,8 @@ Status values:
 
 | Item | Needs | Rows |
 |---|---|---|
-| GitHub webhook → Jenkins | ngrok authtoken | R2 |
+| GitHub webhook → Jenkins | adding the webhook in GitHub (the tunnel runs) | R2 |
 | First multi-arch push and model promotion on Docker Hub | the Jenkins run (credentials are in Vault) | R5, R17 |
 | Jenkins-driven deploy, verification and rollback | the two items above | R16 |
-| ELK on Kubernetes | about 12 GB for Docker (`.wslconfig`), or the Mac | R11 |
 | Kibana screenshots in `docs/screenshots/` | a person with a browser | R11 |
 | Rehearsal on the Apple Silicon Mac | the Mac | all |
