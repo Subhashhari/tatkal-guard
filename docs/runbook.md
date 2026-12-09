@@ -1,92 +1,378 @@
 # TatkalGuard runbook
 
-Windows: run every command in a **WSL2 Ubuntu** shell (or Git Bash for Docker-only steps on this
-PC, see the note at the end). macOS: Terminal. All secrets live in `~/.tatkalguard/` (outside
-the repo). The full from-zero guide for both OSes is completed in M17; this file grows with each
-milestone.
+How to set up TatkalGuard from nothing on a new machine, run it, and fix the common problems.
+Follow it top to bottom on a fresh machine; later sections are also a reference.
 
-## CI/CD: Vault + Jenkins (M12)
+* **macOS** (Apple Silicon or Intel): run every command in Terminal.
+* **Windows 10/11**: run every command in the **WSL2 Ubuntu** shell, never PowerShell or cmd,
+  except the few steps marked *PowerShell*.
+* Secrets live only in `~/.tatkalguard/`, Vault and Jenkins credentials. Nothing secret is ever
+  written into the repository.
 
-### 1. Start Vault and Jenkins
+The ordered demo is in [demo-script.md](demo-script.md). Where each course requirement is
+implemented is in [rubric-traceability.md](rubric-traceability.md).
 
-```bash
-# optional on the first run: seed Docker Hub credentials into Vault without a prompt
-export DOCKERHUB_USERNAME=<your-docker-hub-user>
-export DOCKERHUB_TOKEN=<docker-hub-access-token>     # Docker Hub -> Account settings -> Personal access tokens
-export REGISTRY=docker.io/<your-docker-hub-user>     # where Jenkins pushes images
-make infra-up                                        # = bash scripts/dev/infra-up.sh
-```
+## Contents
 
-`infra-up.sh` builds the Jenkins image, starts Vault and Jenkins on the `tg-infra` network,
-initialises and unseals Vault (only the first time), seeds random Postgres/Redis/app secrets,
-creates the `jenkins` and `ansible` AppRoles, and starts Jenkins with its job defined in code.
+1. [Machine setup](#1-machine-setup) (macOS and Windows side by side)
+2. [Check the machine and the code](#2-check-the-machine-and-the-code)
+3. [Vault and Jenkins](#3-vault-and-jenkins)
+4. [GitHub webhook through ngrok](#4-github-webhook-through-ngrok)
+5. [Kubernetes cluster and first deploy](#5-kubernetes-cluster-and-first-deploy)
+6. [Day-to-day operations](#6-day-to-day-operations)
+7. [Local stacks without Kubernetes](#7-local-stacks-without-kubernetes)
+8. [Troubleshooting](#8-troubleshooting)
+9. [Where things are](#9-where-things-are)
 
-| What | Where |
-|---|---|
-| Jenkins UI | http://localhost:8090 (user `admin`, password in `~/.tatkalguard/jenkins-admin.env`) |
-| Vault UI/API | http://127.0.0.1:8200 (root token and unseal key in `~/.tatkalguard/vault-init.json`) |
-| Jenkins AppRole | `~/.tatkalguard/jenkins.env` (injected as Jenkins credentials `vault-role-id` / `vault-secret-id`) |
+---
 
-After a Docker restart run `bash infra/vault/unseal.sh` (or simply `make infra-up` again).
-Add Docker Hub credentials later by re-running `make infra-up` with the two variables set.
+## 1. Machine setup
 
-### 2. Expose Jenkins to GitHub with ngrok
+What you need in the end:
 
-1. Install ngrok — macOS: `brew install ngrok`; WSL2/Ubuntu:
+| | macOS | Windows |
+|---|---|---|
+| Shell | Terminal | WSL2 Ubuntu 24.04 |
+| Docker | Docker Desktop ≥ 4.30 | Docker Desktop ≥ 4.30, WSL2 backend, WSL integration on for Ubuntu |
+| Memory for Docker | ≥ 12 GB (Docker Desktop → Resources) | ≥ 12 GB (`%UserProfile%\.wslconfig`) |
+| Host RAM | ≥ 16 GB (24 GB for ELK and the surge demo together) | ≥ 16 GB |
+| Free disk | ≥ 60 GB for Docker | ≥ 60 GB on the drive holding Docker's disk image |
+| Repo location | anywhere under `$HOME` | inside WSL, e.g. `~/projects/tatkal-guard`, **not** `/mnt/c/...` |
+| Tools | `brew install ...` | `apt` plus release binaries in `~/.local/bin` |
+
+Exact tool versions are pinned in [deploy/versions.env](../deploy/versions.env).
+
+### 1A. macOS
+
+1. Install the Xcode command-line tools (gives `git` and `make`):
+   ```bash
+   xcode-select --install
+   ```
+2. Install [Homebrew](https://brew.sh), then the tools:
+   ```bash
+   brew install kind kubectl uv shellcheck hadolint kubeconform gitleaks ngrok
+   ```
+   Homebrew installs the latest releases. `make doctor` warns when kind differs from the pinned
+   version. That warning is harmless.
+3. Install **Docker Desktop** (the Apple Silicon build on M-series Macs). Open Settings →
+   Resources and set **CPUs ≥ 6, Memory ≥ 12 GB, Disk ≥ 60 GB**, then Apply & restart.
+4. Clone the repository:
+   ```bash
+   mkdir -p ~/projects && cd ~/projects
+   git clone https://github.com/Subhashhari/tatkal-guard.git
+   cd tatkal-guard
+   ```
+
+Continue with [section 2](#2-check-the-machine-and-the-code).
+
+### 1B. Windows (WSL2)
+
+1. *PowerShell (as Administrator)*: install WSL2 with Ubuntu 24.04, then reboot:
+   ```powershell
+   wsl --install -d Ubuntu-24.04
+   ```
+   Open "Ubuntu 24.04" from the Start menu once and create your Linux user.
+2. *Windows*: give WSL2 enough memory. Create or edit `%UserProfile%\.wslconfig`:
+   ```ini
+   [wsl2]
+   memory=12GB
+   processors=6
+   ```
+   Then, in *PowerShell*: `wsl --shutdown`. Without this, WSL2 gets half the host RAM and
+   the full stack does not fit (see [troubleshooting](#8-troubleshooting)).
+3. *Windows*: install **Docker Desktop** ≥ 4.30. In Settings:
+   * General → **Use the WSL 2 based engine**: on.
+   * Resources → WSL integration → **Ubuntu-24.04**: on.
+   * Resources → Advanced → **Disk image location**: if C: has less than 60 GB free, move it to
+     a drive that does. Docker's disk image grows with every build.
+4. *Ubuntu*: install the base tools and make `~/.local/bin` part of `PATH`:
+   ```bash
+   sudo apt update && sudo apt install -y make git shellcheck curl unzip
+   mkdir -p ~/.local/bin
+   grep -q 'local/bin' ~/.bashrc || echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+   . ~/.bashrc
+   ```
+5. *Ubuntu*: keep LF line endings, then clone **inside the WSL filesystem**:
+   ```bash
+   git config --global core.autocrlf false
+   mkdir -p ~/projects && cd ~/projects
+   git clone https://github.com/Subhashhari/tatkal-guard.git
+   cd tatkal-guard
+   ```
+6. *Ubuntu*: install the pinned tool binaries (amd64):
+   ```bash
+   . deploy/versions.env
+   curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | sh
+   curl -Lo ~/.local/bin/kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+   curl -Lo ~/.local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+   curl -Lo ~/.local/bin/hadolint "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+   curl -L "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C ~/.local/bin kubeconform
+   curl -L "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION#v}_linux_x64.tar.gz" | tar -xz -C ~/.local/bin gitleaks
+   chmod +x ~/.local/bin/*
+   ```
+7. *Ubuntu*: install ngrok (only needed for the GitHub webhook, [section 4](#4-github-webhook-through-ngrok)):
    ```bash
    curl -sSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
    echo "deb https://ngrok-agent.s3.amazonaws.com bookworm main" | sudo tee /etc/apt/sources.list.d/ngrok.list
-   sudo apt update && sudo apt install ngrok
+   sudo apt update && sudo apt install -y ngrok
    ```
-2. `ngrok config add-authtoken <token>` (token from the ngrok dashboard).
-3. `bash scripts/dev/tunnel.sh` — prints `https://<random>.ngrok-free.app/github-webhook/`.
-4. GitHub → repository → Settings → Webhooks → **Add webhook**: payload URL = the printed URL,
-   content type `application/json`, event "Just the push event".
-5. The free-plan URL changes whenever ngrok restarts: update the webhook each time.
 
-### 3. Pipeline behaviour
+---
 
-* Every push to `main` runs: setup → lint/typecheck/infra-lint/secret scan (parallel) → unit →
-  ML train & gate → build → integration → E2E + concurrency gate → Trivy → push (multi-arch).
-* Build parameter `ML_LABEL_NOISE=0.35` (Build with Parameters) makes the model gate fail: the build
-  ends **UNSTABLE**, keeps the current champion model and still ships the app code.
-* The first ever build has no champion model. After the first green push, promote it once:
-  `docker buildx imagetools create -t $REGISTRY/tatkalguard-bot-model:champion $REGISTRY/tatkalguard-bot-model:<sha>`
-  (M16 automates this with `scripts/ci/promote-model.sh`).
-* On `main`, after Push: **Deploy** (zero-downtime probe runs alongside) → **Verify release**.
-  A failed verification fails the build and `post { failure }` runs `rollback.sh`. A verified
-  build logs `release_deployed` and promotes the model (`model_promoted`), or, if the model gate
-  failed, logs `model_rejected` and keeps the champion.
+## 2. Check the machine and the code
 
-## Kubernetes on kind (M13–M16)
+```bash
+make doctor   # every prerequisite; prints a fix for each failure
+make setup    # uv sync (all packages) + pre-commit hooks
+make check    # lint + type check + unit tests + infra tests (about 3 minutes)
+```
 
-All commands run from the repo root. `VAULT_ROLE_ID`/`VAULT_SECRET_ID` come from
-`~/.tatkalguard/ansible.env` (read-only AppRole); `VAULT_ADDR` is `http://127.0.0.1:8200` on the
-host or `http://vault:8200` inside the Jenkins container.
+`make doctor` checks tools, Docker memory (≥ 10 GiB), Compose v2, that buildx can build both
+`linux/amd64` and `linux/arm64`, that the repo is not under `/mnt/`, LF line endings, and that
+the ports in [section 9](#9-where-things-are) are free. Fix every `[FAIL]` before going on.
 
-| Step | Command | Result |
+Expected end of `make check`: every suite passes and the coverage report ends without a
+failure (overall coverage gate: 85 %).
+
+---
+
+## 3. Vault and Jenkins
+
+Vault holds every credential. Jenkins runs the pipeline. Both run as Docker containers on the
+`tg-infra` network.
+
+You need a Docker Hub account and an access token (Docker Hub → Account settings → Personal
+access tokens, scope Read & Write).
+
+```bash
+export DOCKERHUB_USERNAME=<docker-hub-user>
+export DOCKERHUB_TOKEN=<docker-hub-access-token>
+export REGISTRY=docker.io/<docker-hub-user>   # where Jenkins pushes images
+make infra-up
+unset DOCKERHUB_TOKEN
+```
+
+`make infra-up` (`scripts/dev/infra-up.sh`):
+
+1. Builds the Jenkins image (Jenkins LTS plus uv, kind, kubectl, Vault CLI, Trivy, gitleaks,
+   hadolint, kubeconform, shellcheck).
+2. Starts Vault, initialises it the first time, and unseals it.
+3. Seeds random Postgres, Redis and app secrets, and the Docker Hub credentials. Existing
+   secrets are never overwritten.
+4. Creates two read-only AppRoles, `jenkins` and `ansible`, and writes their credentials to
+   `~/.tatkalguard/`.
+5. Starts Jenkins with its job defined in code (JCasC and Job DSL).
+
+| What | Where |
+|---|---|
+| Jenkins UI | http://localhost:8090, user `admin`, password in `~/.tatkalguard/jenkins-admin.env` |
+| Vault | http://127.0.0.1:8200, root token and unseal key in `~/.tatkalguard/vault-init.json` |
+| Jenkins AppRole | `~/.tatkalguard/jenkins.env`, injected as Jenkins credentials `vault-role-id` / `vault-secret-id` |
+| Ansible AppRole | `~/.tatkalguard/ansible.env` |
+
+* **After a Docker restart** Vault is sealed again. Run `bash infra/vault/unseal.sh` or
+  `make infra-up`.
+* **Docker Hub credentials added later:** existing secrets are kept, so `make infra-up` alone
+  does not replace them. Write them directly:
+  ```bash
+  VAULT_TOKEN="$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.tatkalguard/vault-init.json")))["root_token"])')"
+  printf '%s' "$DOCKERHUB_TOKEN" | docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 \
+    -e VAULT_TOKEN="$VAULT_TOKEN" tg-vault vault kv put secret/tatkalguard/dockerhub \
+    username="$DOCKERHUB_USERNAME" token=-
+  ```
+* **Changing `REGISTRY`:** re-run `make infra-up` with the new value; Jenkins is recreated
+  with it.
+
+---
+
+## 4. GitHub webhook through ngrok
+
+GitHub must reach Jenkins on your machine. ngrok gives it a public HTTPS address.
+
+1. Sign up at ngrok and copy your authtoken from its dashboard, then:
+   ```bash
+   ngrok config add-authtoken <token>
+   ```
+2. Start the tunnel (leave it running in its own terminal):
+   ```bash
+   bash scripts/dev/tunnel.sh
+   ```
+   It prints `GitHub webhook URL: https://<random>.ngrok-free.app/github-webhook/`.
+3. GitHub → repository → Settings → Webhooks → **Add webhook**:
+   * Payload URL: the printed URL
+   * Content type: `application/json`
+   * Events: **Just the push event**
+4. GitHub sends a ping. A green tick next to the webhook means Jenkins answered.
+
+On the free plan the URL changes every time ngrok restarts. Edit the webhook with the new URL
+each time.
+
+---
+
+## 5. Kubernetes cluster and first deploy
+
+### 5.1 Create the cluster
+
+```bash
+make cluster-up
+```
+
+This creates the kind cluster `tatkalguard` (1 control-plane, 2 workers; about 1 minute). If
+Jenkins is running, it is connected to the cluster's Docker network with an internal kubeconfig.
+If you started Jenkins after the cluster, run `make cluster-up` again.
+
+Expected: `kubectl --context kind-tatkalguard get nodes` shows three `Ready` nodes.
+
+### 5.2 First deploy
+
+**Through Jenkins (the normal path).** Push to `main`, or click *Build Now* on the
+`tatkalguard` job. The build:
+
+1. Runs every check.
+2. Pushes multi-arch images to Docker Hub.
+3. Deploys to the cluster.
+4. Verifies the release.
+
+The first build takes longest, about 30–60 minutes, because the arm64 images are built under
+emulation; later builds reuse the registry cache.
+
+On an empty cluster, `deploy.sh` bootstraps first, because the `tatkalguard` namespace does not
+exist yet. The bootstrap adds:
+
+* ingress-nginx and metrics-server
+* the namespaces
+* Secrets from Vault
+* Postgres and Redis
+* the Ingress
+* the ELK stack (about 4 GB of memory)
+
+On a small machine, skip ELK by bootstrapping by hand once, before the first build:
+`TG_OBSERVABILITY=0 TG_BOOTSTRAP=1 bash scripts/ci/deploy.sh`.
+
+**Without a registry (local images).** Build on the host and load the images into kind:
+
+```bash
+make ml-train build                    # images local/tatkalguard-*:<sha>
+set -a; . ~/.tatkalguard/ansible.env; set +a
+export VAULT_ADDR=http://127.0.0.1:8200
+bash scripts/ci/deploy.sh              # REGISTRY defaults to local; bootstraps if needed
+```
+
+Expected: http://localhost:8088 shows the train list with `Release <sha>` in the footer, and
+`kubectl -n tatkalguard get pods` shows every pod `Running`.
+
+### 5.3 First model promotion
+
+The ML gate keeps the last approved model, the *champion*. A brand-new registry has none, so a
+gate failure on the very first build fails the build. After the first green build on `main`,
+`scripts/ci/release-done.sh` promotes that build's model to `:champion` automatically.
+
+---
+
+## 6. Day-to-day operations
+
+All commands run from the repo root. Host-side Ansible needs the read-only AppRole:
+
+```bash
+set -a; . ~/.tatkalguard/ansible.env; set +a
+export VAULT_ADDR=http://127.0.0.1:8200
+```
+
+| Task | Command | Result |
 |---|---|---|
-| Cluster | `make cluster-up` | 1 control-plane + 2 workers; app at http://localhost:8088 |
-| First deploy | `TG_BOOTSTRAP=1 bash scripts/ci/deploy.sh` | add-ons, Secrets from Vault, Postgres, Redis, ingress, ELK, app |
-| Release | `bash scripts/ci/deploy-zero-downtime.sh` | rolling update; fails if the probe saw any non-2xx |
-| Verify | `bash scripts/ci/verify.sh` | Job `verify-<sha>`: smoke, 300-booking burst, invariants, model, 5xx ratio |
-| Roll back | `bash scripts/ci/rollback.sh` | redeploys `app_previous`/`model_previous`, logs `rollback_triggered` |
-| Surge demo | `bash scripts/demo/surge.sh` | seed, prescale-up, 1,000 Locust users, prescale-down; watch `kubectl -n tatkalguard get hpa -w` |
-| Rollback demo | `bash scripts/demo/break_release.sh`, push | Jenkins deploys, verification fails, rollback; `--undo` reverts |
+| Release (normal) | `git push origin main` | Jenkins: checks → build → gates → push → deploy → verify |
+| Release by hand | `bash scripts/ci/deploy-zero-downtime.sh` | rolling update; fails if the probe saw any non-2xx answer |
+| Verify a release | `bash scripts/ci/verify.sh` | Job `verify-<sha>`: rollout, smoke booking, 300-attempt burst, invariants, model version, 5xx ratio ≤ 2 % |
+| Roll back | `bash scripts/ci/rollback.sh` | restores every Deployment to the previous release (image **and** config), logs `rollback_triggered` |
+| Current release | `kubectl -n tatkalguard get cm tatkalguard-release -o yaml` | `app_current`, `app_previous`, `model_current`, `model_previous` |
+| Surge demo | `bash scripts/demo/surge.sh` | seed train, prescale up, 1,000 Locust users, prescale down |
+| Watch autoscaling | `kubectl -n tatkalguard get hpa -w` | replicas per service |
+| Pre-scale by hand | `kubectl -n tatkalguard create job up1 --from=cronjob/prescale-up-tatkal-ac` | HPA `minReplicas` raised to the surge minimums |
+| Rollback demo | `bash scripts/demo/break_release.sh`, then push | verification fails, Jenkins rolls back; `--undo` reverts |
+| Log an event | `bash scripts/ci/event.sh release_deployed --to <sha>` | event Job; appears on the Kibana dashboard |
+| Kibana | http://localhost:8088/kibana/ | dashboard "TatkalGuard — Surge Control" |
+| Delete the cluster | `make cluster-down` | frees 4–5 GB of memory |
+| Stop Vault and Jenkins | `make infra-down` | data is kept in Docker volumes |
 
-* Release record: `kubectl -n tatkalguard get cm tatkalguard-release -o yaml`
-  (`app_current`, `app_previous`, `model_current`, `model_previous`).
-* With `REGISTRY=local`, `deploy.sh` loads images into the worker nodes and afterwards keeps only
-  the current and previous release there (a rollback needs the previous one).
-* Pre-scaling CronJobs `prescale-{up,down}-tatkal-{ac,non-ac}` run at 09:55/10:30 and 10:55/11:30
-  Asia/Kolkata. Trigger one by hand with
-  `kubectl -n tatkalguard create job x --from=cronjob/prescale-up-tatkal-ac`.
-* The demo cluster trusts the simulator's `X-Sim-Client-Ip` header (one Locust pod would
-  otherwise look like a single client). Set `TG_SIMULATOR_TRUST=false` before deploying anywhere else.
-* Kibana: http://localhost:8088/kibana/. Skip the logging stack on a small machine with
-  `TG_OBSERVABILITY=0` (first deploy) or `-e with_observability=false` on `bootstrap.yml`.
+Settings worth knowing:
 
-## Note for this Windows PC
+* **Pre-scaling windows** are in `deploy/ansible/inventory/group_vars/all/surge.yml`.
+  CronJobs `prescale-{up,down}-tatkal-{ac,non-ac}` run at 09:55/10:30 and 10:55/11:30
+  Asia/Kolkata.
+* **Simulator trust.** The demo cluster trusts the simulator's `X-Sim-Client-Ip` header,
+  because one Locust pod would otherwise look like a single client. Set
+  `TG_SIMULATOR_TRUST=false` before deploying anywhere that is not a demo.
+* **Local images on the nodes.** With `REGISTRY=local`, `deploy.sh` keeps only the current and
+  previous release's images on the nodes (rollback needs the previous one). Set
+  `TG_KEEP_NODE_IMAGES=1` to keep everything.
+* **Demo UNSTABLE build.** Jenkins → *Build with Parameters* → `ML_LABEL_NOISE=0.35` makes the
+  model gate fail. The build ends UNSTABLE, keeps the champion model and still ships the app.
 
-Docker Desktop's WSL integration for Ubuntu is off, so Docker commands run from Git Bash on
-Windows; `make check` runs in WSL. See `docs/open-questions.md` OQ1 for the memory limit.
+---
+
+## 7. Local stacks without Kubernetes
+
+Compose stacks for development. They do not need Vault, Jenkins or kind.
+
+| Command | What runs | URL |
+|---|---|---|
+| `make ml-train build` | trains the model and builds every image for this machine's architecture | — |
+| `make up` / `make down` | full app | http://localhost:8080 |
+| `make seed` | demo train opening in 60 s (`bash scripts/dev/seed.sh <id> <seats> <opens_in_s>`) | — |
+| `make elk-up` | full app plus Elasticsearch, Logstash, Kibana, Filebeat | http://localhost:5601 |
+| `make test-integration` | integration tests against Postgres and Redis | — |
+| `make test-e2e` | end-to-end tests on the full stack | — |
+| `make test-concurrency` | 5,000 simultaneous bookings on 100 seats | — |
+| `make ci` | everything Jenkins runs before Push | — |
+
+---
+
+## 8. Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `bash\r: No such file or directory`, `$'\r': command not found`, or a container exits at once with `exec format error` on a script | Windows line endings (CRLF) in a checked-out file | `git config --global core.autocrlf false`, then in the repo `git rm --cached -r -q . && git reset --hard` |
+| `permission denied while trying to connect to the Docker daemon socket` | Docker Desktop not running, or WSL integration off for this distro | Start Docker Desktop. Windows: Settings → Resources → WSL integration → enable Ubuntu → Apply. Then open a new shell |
+| Pods `Pending` or `OOMKilled`, Elasticsearch restarting, `make doctor` reports Docker memory < 10 GiB | Docker has too little memory | Windows: set `memory=12GB` in `%UserProfile%\.wslconfig`, then `wsl --shutdown` in PowerShell. macOS: Docker Desktop → Resources → Memory ≥ 12 GB. On a 16 GB machine, skip ELK (`TG_OBSERVABILITY=0`) or run `make infra-down` during the surge demo |
+| `bind: address already in use` / `port is already allocated` | another process holds 8080, 8088, 8090, 8200 or another port in [section 9](#9-where-things-are) | `make doctor` names the port. macOS: `lsof -nP -iTCP:<port> -sTCP:LISTEN`. Windows: `netstat -ano \| findstr :<port>` in PowerShell, then stop that process |
+| `exec format error` when a pod or container starts on an Apple Silicon Mac | an amd64-only image | Use images pushed by Jenkins (multi-arch): `docker buildx imagetools inspect docker.io/<user>/tatkalguard-web:<sha>` must list `linux/arm64`. Locally built images on the Windows PC are amd64 only; rebuild on the Mac with `make build` |
+| `make doctor`: buildx cannot build `linux/arm64` | QEMU emulation missing (plain Docker Engine) | `docker run --privileged --rm tonistiigi/binfmt --install all` |
+| After a Docker Desktop restart: `kubectl` connection refused, the app at :8088 is gone, Jenkins deploy fails | the kind node containers did not come back cleanly | `make cluster-down && make cluster-up`, then redeploy: `bash scripts/ci/deploy.sh` (it bootstraps the empty cluster) or re-run the last Jenkins build. Run `bash infra/vault/unseal.sh` first; Vault is sealed after a restart |
+| Jenkins: `permission denied` on secrets, or Vault `503 Vault is sealed` | Vault sealed after a restart | `bash infra/vault/unseal.sh` |
+| GitHub webhook shows a red cross | ngrok restarted (new URL), or `tunnel.sh` is not running | Restart `bash scripts/dev/tunnel.sh`, then edit the webhook URL in GitHub |
+| Push stage: `unauthorized: incorrect username or password` | wrong Docker Hub credentials in Vault | rewrite `secret/tatkalguard/dockerhub` ([section 3](#3-vault-and-jenkins)) |
+| ML stage fails with "no approved model to fall back to" | the model gate failed and no `:champion` exists yet | Rebuild with `ML_LABEL_NOISE=0`. The first green build on `main` creates the champion |
+| Verification fails with `model version` mismatch | the model image was built from older training output | `make ml-train build` again; `build.sh` warns when `ml/artifacts/metadata.json` does not match the commit |
+| Disk full; Docker or WSL stops responding | Docker's disk image filled the drive | `docker system prune` (removes stopped containers and dangling images). Windows: move the disk image (Docker Desktop → Resources → Advanced) |
+| `ansible.cfg` ignored, roles not found | running Ansible directly instead of through the scripts | Use `scripts/ci/*.sh`; they set `ANSIBLE_*` variables via `scripts/ci/lib/ansible.sh` |
+
+---
+
+## 9. Where things are
+
+| Host port | What |
+|---|---|
+| 8080 | Compose app (dev, E2E) |
+| 18000 | Compose booking-api (concurrency gate) |
+| 55432 / 56379 | Compose test Postgres / Redis |
+| 5601 / 9200 | Compose Kibana / Elasticsearch |
+| **8088** | kind Ingress: `/` app, `/kibana/` Kibana |
+| 16443 | kind API server |
+| 8090 | Jenkins (UI and `/github-webhook/`) |
+| 8200 | Vault (127.0.0.1 only) |
+
+| Path | Contents |
+|---|---|
+| `services/` | booking-api, queue-service, bot-detector, payment-mock, web |
+| `libs/` | shared code: contracts, logging, behaviour profiles, bot features |
+| `ml/` | training, evaluation and quality gate (`gates.yaml`) |
+| `simulator/` | Locust human and bot users |
+| `tools/ops/` | seeding, pre-scaler, release verifier, invariants, events |
+| `deploy/compose/` | Compose stacks (dev, test, E2E, concurrency gate, ELK) |
+| `deploy/kind/` | kind cluster definition |
+| `deploy/ansible/` | playbooks, roles, inventory and settings (`inventory/group_vars/all/`) |
+| `infra/` | Vault bootstrap and policies; Jenkins image, JCasC and job |
+| `observability/` | Logstash pipeline, index template, Kibana dashboard, setup script |
+| `scripts/ci/` | one script per Jenkins stage |
+| `scripts/dev/`, `scripts/demo/` | developer and demo helpers |
+| `~/.tatkalguard/` | secrets: Vault init file, AppRole and Jenkins admin credentials (outside the repo) |
