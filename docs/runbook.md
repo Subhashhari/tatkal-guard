@@ -170,8 +170,9 @@ unset DOCKERHUB_TOKEN
 | Jenkins AppRole | `~/.tatkalguard/jenkins.env`, injected as Jenkins credentials `vault-role-id` / `vault-secret-id` |
 | Ansible AppRole | `~/.tatkalguard/ansible.env` |
 
-* **After a Docker restart** Vault is sealed again. Run `bash infra/vault/unseal.sh` or
-  `make infra-up`.
+* **After a Docker restart** Vault and Jenkins stay stopped and Vault is sealed. Run
+  `make infra-up` (starts both and unseals), or `docker start tg-vault tg-jenkins` followed by
+  `bash infra/vault/unseal.sh`.
 * **Docker Hub credentials added later:** existing secrets are kept, so `make infra-up` alone
   does not replace them. Write them directly:
   ```bash
@@ -282,6 +283,7 @@ export VAULT_ADDR=http://127.0.0.1:8200
 |---|---|---|
 | Release (normal) | `git push origin main` | Jenkins: checks → build → gates → push → deploy → verify |
 | Release by hand | `bash scripts/ci/deploy-zero-downtime.sh` | rolling update; fails if the probe saw any non-2xx answer |
+| Apply data-store or add-on changes | `TG_BOOTSTRAP=1 bash scripts/ci/deploy.sh` | re-applies Postgres, Redis, ingress, Secrets and (unless `TG_OBSERVABILITY=0`) ELK; a normal deploy only updates the app services |
 | Verify a release | `bash scripts/ci/verify.sh` | Job `verify-<sha>`: rollout, smoke booking, 300-attempt burst, invariants, model version, 5xx ratio ≤ 2 % |
 | Roll back | `bash scripts/ci/rollback.sh` | restores every Deployment to the previous release (image **and** config), logs `rollback_triggered` |
 | Current release | `kubectl -n tatkalguard get cm tatkalguard-release -o yaml` | `app_current`, `app_previous`, `model_current`, `model_previous` |
@@ -337,8 +339,8 @@ Compose stacks for development. They do not need Vault, Jenkins or kind.
 | `bind: address already in use` / `port is already allocated` | another process holds 8080, 8088, 8090, 8200 or another port in [section 9](#9-where-things-are) | `make doctor` names the port. macOS: `lsof -nP -iTCP:<port> -sTCP:LISTEN`. Windows: `netstat -ano \| findstr :<port>` in PowerShell, then stop that process |
 | `exec format error` when a pod or container starts on an Apple Silicon Mac | an amd64-only image | Use images pushed by Jenkins (multi-arch): `docker buildx imagetools inspect docker.io/<user>/tatkalguard-web:<sha>` must list `linux/arm64`. Locally built images on the Windows PC are amd64 only; rebuild on the Mac with `make build` |
 | `make doctor`: buildx cannot build `linux/arm64` | QEMU emulation missing (plain Docker Engine) | `docker run --privileged --rm tonistiigi/binfmt --install all` |
-| After a Docker Desktop restart: `kubectl` connection refused, the app at :8088 is gone, Jenkins deploy fails | the kind node containers did not come back cleanly | `make cluster-down && make cluster-up`, then redeploy: `bash scripts/ci/deploy.sh` (it bootstraps the empty cluster) or re-run the last Jenkins build. Run `bash infra/vault/unseal.sh` first; Vault is sealed after a restart |
-| Jenkins: `permission denied` on secrets, or Vault `503 Vault is sealed` | Vault sealed after a restart | `bash infra/vault/unseal.sh` |
+| After a Docker Desktop restart: `kubectl` connection refused, the app at :8088 is gone, Jenkins deploy fails | the kind node containers did not come back cleanly | `make cluster-down && make cluster-up`, then redeploy: `bash scripts/ci/deploy.sh` (it bootstraps the empty cluster) or re-run the last Jenkins build. Run `make infra-up` first: Vault and Jenkins stay stopped after a restart |
+| Jenkins: `permission denied` on secrets, Vault `503 Vault is sealed`, or `container ... is not running` from `unseal.sh` | Vault (and Jenkins) stopped or sealed after a Docker restart | `make infra-up` |
 | GitHub webhook shows a red cross | ngrok restarted (new URL), or `tunnel.sh` is not running | Restart `bash scripts/dev/tunnel.sh`, then edit the webhook URL in GitHub |
 | Push stage: `unauthorized: incorrect username or password` | wrong Docker Hub credentials in Vault | rewrite `secret/tatkalguard/dockerhub` ([section 3](#3-vault-and-jenkins)) |
 | ML stage fails with "no approved model to fall back to" | the model gate failed and no `:champion` exists yet | Rebuild with `ML_LABEL_NOISE=0`. The first green build on `main` creates the champion |

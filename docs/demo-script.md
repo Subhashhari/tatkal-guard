@@ -294,16 +294,19 @@ SURGE_DURATION=5m bash scripts/demo/surge.sh
    Asia/Kolkata.
 2. `surge.sh` seeds a train with 2,000 seats, then triggers `prescale-up`. In T2, booking-api
    MINPODS jumps to 6 and its pods are ready within seconds *(measured: 13 s)*.
-3. Locust starts 1,000 simulated users (humans and bots). In T2, queue-service and web scale up
-   *(measured: queue-service 4 → 6, web 3 → 4)*.
-4. The Locust summary *(measured, 5 min)*: about 786 requests/s, 4 failures in
-   235,000 requests, booking p99 89 ms.
-5. `prescale-down` returns the minimums to the base sizes.
+3. Locust starts 1,000 simulated users (humans and bots). Once the train opens, the waiting
+   room admits 200 users a second and booking-api's CPU passes the 60 % target. In T2 the HPA
+   adds booking-api pods beyond the pre-scaled 6, and queue-service and web scale too
+   *(measured: booking-api 6 → 8 in one run and 8 → 10, its maximum, in the next;
+   queue-service 4 → 6; web 3 → 4)*.
+4. The Locust summary *(measured, 5 min at 200 admissions/s)*: about 400 requests/s and
+   69 booking attempts/s, 4 failures in 120,000 requests, booking p95 340 ms.
+5. `prescale-down` returns the minimums to the base sizes; the extra pods drain away over the
+   next few minutes as the HPA scales back down.
 
 **Say:** booking opens at known times, so the system scales *before* the surge. The HPA then
-adds pods if CPU passes 60 %. The waiting room limits how fast users reach booking-api, which
-is why booking-api's load stays flat while the queue tier absorbs the crowd (open question
-OQ11).
+adds pods when CPU passes 60 %. The waiting room still controls how fast users reach
+booking-api (200 a second), so the database is never flooded.
 
 **Covers:** R10, R14, R16 (time-zone-aware pre-scaling).
 

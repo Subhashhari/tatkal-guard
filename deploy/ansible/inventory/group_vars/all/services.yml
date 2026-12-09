@@ -44,6 +44,10 @@ services:
       PAYMENT_URL: http://payment-mock:8003
       BOT_CHECK_MODE: enforce
       CHAOS_ERROR_RATE: "0.0"
+      # Connection budget: hpa.max (10) x 2 uvicorn workers x (8 + 4) = 240 <= Postgres
+      # max_connections 300 minus headroom for migrations and ops Jobs (tests/infra/test_db_budget.py).
+      DB_POOL_SIZE: "8"
+      DB_MAX_OVERFLOW: "4"
       TRUST_SIM_CLIENT_IP: "{{ simulator_flag }}"
       SIM_LABEL_LOGGING: "{{ simulator_flag }}"
   queue-service:
@@ -55,7 +59,9 @@ services:
     env:
       REDIS_URL: "redis://:$(REDIS_PASSWORD)@redis:6379/0"
       BOOKING_API_URL: http://booking-api:8000
-      ADMIT_RATE_PER_SEC: "50"
+      # 200/s (OQ11): at 50/s the waiting room kept booking-api below its HPA target, so the
+      # surge demo never showed booking-api scaling. The compose E2E stack uses the same rate.
+      ADMIT_RATE_PER_SEC: "200"
       TRUST_SIM_CLIENT_IP: "{{ simulator_flag }}"
   web:
     port: 8080
