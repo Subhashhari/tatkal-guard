@@ -527,7 +527,7 @@ tatkal-guard/
 │   │   ├── doctor.sh                    # Prerequisite checker for macOS / WSL2 / Linux (§0.1)
 │   │   ├── cluster-up.sh / cluster-down.sh  # kind create/delete cluster from deploy/kind/cluster.yaml (idempotent)
 │   │   ├── infra-up.sh / infra-down.sh  # Jenkins + Vault compose up; connect Jenkins to `kind` network; write internal kubeconfig into the Jenkins volume
-│   │   ├── tunnel.sh                    # ngrok http 8090 → prints the GitHub webhook URL to paste
+│   │   ├── tunnel.sh                    # ngrok container (tg-ngrok) → prints the GitHub webhook URL to paste
 │   │   └── up.sh / down.sh / seed.sh    # Compose app stack convenience
 │   └── demo/
 │       ├── surge.sh                     # Create a train opening in N minutes, trigger prescale, run Locust
@@ -1345,7 +1345,7 @@ Pipeline options: `timestamps()`, `disableConcurrentBuilds()`, `timeout(time: 60
 | A12 | The concurrency gate and E2E tests run on Docker Compose inside CI, **before** pushing images, not on Kubernetes. |
 | A13 | DB migrations follow expand/contract, so a rollback to the previous image never needs a schema downgrade. |
 | A14 | Elasticsearch/Kibana run without X-Pack security inside the cluster, which is reachable only from the local machine. Vault protects application and registry credentials. |
-| A15 | GitHub reaches Jenkins through **ngrok** (R6). The repository is on GitHub with the `main` branch. On the free ngrok plan the public URL changes whenever ngrok restarts, and the runbook explains how to update the webhook URL. `scripts/dev/tunnel.sh` starts `ngrok http 8090` and prints the exact webhook URL to paste. |
+| A15 | GitHub reaches Jenkins through **ngrok** (R6). The repository is on GitHub with the `main` branch. On the free ngrok plan the public URL changes whenever ngrok restarts, and the runbook explains how to update the webhook URL. `scripts/dev/tunnel.sh` starts `ngrok http 8090` and prints the exact webhook URL to paste. **Changed in M17:** ngrok runs as the official container `tg-ngrok` on `tg-infra` (antivirus quarantined the Windows binary), the token lives in `~/.tatkalguard/ngrok.env`, and the free plan's fixed `ngrok-free.dev` domain keeps the webhook URL stable. |
 | A16 | A minimal web UI is in scope, because the guidelines require visible changes on refresh even though the spec does not mention a UI. |
 | A17 | Log retention: daily indices, no ILM policy (demo lifetime). |
 

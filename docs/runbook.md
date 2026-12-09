@@ -50,7 +50,7 @@ Exact tool versions are pinned in [deploy/versions.env](../deploy/versions.env).
    ```
 2. Install [Homebrew](https://brew.sh), then the tools:
    ```bash
-   brew install kind kubectl uv shellcheck hadolint kubeconform gitleaks ngrok
+   brew install kind kubectl uv shellcheck hadolint kubeconform gitleaks
    ```
    Homebrew installs the latest releases. `make doctor` warns when kind differs from the pinned
    version. That warning is harmless.
@@ -109,12 +109,6 @@ Continue with [section 2](#2-check-the-machine-and-the-code).
    curl -L "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C ~/.local/bin kubeconform
    curl -L "https://github.com/gitleaks/gitleaks/releases/download/${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION#v}_linux_x64.tar.gz" | tar -xz -C ~/.local/bin gitleaks
    chmod +x ~/.local/bin/*
-   ```
-7. *Ubuntu*: install ngrok (only needed for the GitHub webhook, [section 4](#4-github-webhook-through-ngrok)):
-   ```bash
-   curl -sSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
-   echo "deb https://ngrok-agent.s3.amazonaws.com bookworm main" | sudo tee /etc/apt/sources.list.d/ngrok.list
-   sudo apt update && sudo apt install -y ngrok
    ```
 
 ---
@@ -188,25 +182,28 @@ unset DOCKERHUB_TOKEN
 
 ## 4. GitHub webhook through ngrok
 
-GitHub must reach Jenkins on your machine. ngrok gives it a public HTTPS address.
+GitHub must reach Jenkins on your machine. ngrok gives it a public HTTPS address. ngrok runs
+as a container (`tg-ngrok`, official image pinned in `deploy/versions.env`) beside Jenkins, so
+nothing is installed on the host. Some antivirus tools quarantine the ngrok program on Windows;
+the container avoids that.
 
-1. Sign up at ngrok and copy your authtoken from its dashboard, then:
+1. Sign up at https://dashboard.ngrok.com (free) and copy **Your Authtoken**.
+2. Start the tunnel. The first time, pass the token; it is saved to `~/.tatkalguard/ngrok.env`:
    ```bash
-   ngrok config add-authtoken <token>
+   NGROK_AUTHTOKEN=<token> bash scripts/dev/tunnel.sh   # first time
+   bash scripts/dev/tunnel.sh                           # afterwards
    ```
-2. Start the tunnel (leave it running in its own terminal):
-   ```bash
-   bash scripts/dev/tunnel.sh
-   ```
-   It prints `GitHub webhook URL: https://<random>.ngrok-free.app/github-webhook/`.
+   It prints `GitHub webhook URL: https://<name>.ngrok-free.dev/github-webhook/` and returns;
+   the tunnel keeps running in the background and restarts with Docker.
 3. GitHub → repository → Settings → Webhooks → **Add webhook**:
    * Payload URL: the printed URL
    * Content type: `application/json`
    * Events: **Just the push event**
 4. GitHub sends a ping. A green tick next to the webhook means Jenkins answered.
 
-On the free plan the URL changes every time ngrok restarts. Edit the webhook with the new URL
-each time.
+The free plan gives each account one fixed `ngrok-free.dev` domain, so the URL stays the same
+across restarts and the webhook only needs adding once. Stop the tunnel with
+`bash scripts/dev/tunnel.sh --stop` (`make infra-down` stops it too).
 
 ---
 
@@ -341,7 +338,7 @@ Compose stacks for development. They do not need Vault, Jenkins or kind.
 | `make doctor`: buildx cannot build `linux/arm64` | QEMU emulation missing (plain Docker Engine) | `docker run --privileged --rm tonistiigi/binfmt --install all` |
 | After a Docker Desktop restart: `kubectl` connection refused, the app at :8088 is gone, Jenkins deploy fails | the kind node containers did not come back cleanly | `make cluster-down && make cluster-up`, then redeploy: `bash scripts/ci/deploy.sh` (it bootstraps the empty cluster) or re-run the last Jenkins build. Run `make infra-up` first: Vault and Jenkins stay stopped after a restart |
 | Jenkins: `permission denied` on secrets, Vault `503 Vault is sealed`, or `container ... is not running` from `unseal.sh` | Vault (and Jenkins) stopped or sealed after a Docker restart | `make infra-up` |
-| GitHub webhook shows a red cross | ngrok restarted (new URL), or `tunnel.sh` is not running | Restart `bash scripts/dev/tunnel.sh`, then edit the webhook URL in GitHub |
+| GitHub webhook shows a red cross | the tunnel is not running (stopped by `make infra-down`, or Docker restarted before it was started) | `bash scripts/dev/tunnel.sh`; check the printed URL matches the webhook's Payload URL |
 | Push stage: `unauthorized: incorrect username or password` | wrong Docker Hub credentials in Vault | rewrite `secret/tatkalguard/dockerhub` ([section 3](#3-vault-and-jenkins)) |
 | ML stage fails with "no approved model to fall back to" | the model gate failed and no `:champion` exists yet | Rebuild with `ML_LABEL_NOISE=0`. The first green build on `main` creates the champion |
 | Verification fails with `model version` mismatch | the model image was built from older training output | `make ml-train build` again; `build.sh` warns when `ml/artifacts/metadata.json` does not match the commit |
