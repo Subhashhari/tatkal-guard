@@ -31,7 +31,7 @@ Status values:
 |---|---|---|---|---|
 | R12 | Vault for secrets | [infra/vault/](../infra/vault/) (init, unseal, KV v2, read-only AppRoles for Jenkins and Ansible); Ansible `vault_secrets` role → Kubernetes Secrets; `push.sh` reads Docker Hub credentials | 4 | Verified (M12–M13) |
 | R13 | Ansible roles | 17 roles in [deploy/ansible/roles/](../deploy/ansible/roles/), including the generic `app_service`, `rollback_service`, `prescale`, `ops_job` | 5 | Verified |
-| R14 | Kubernetes HPA | `autoscaling/v2` HPAs on CPU (60 %) for all five services | 11 | Verified on kind: queue-service 4 → 6, web 3 → 4 under 1,000 users. booking-api stays at its pre-scaled 6 because the waiting room caps its load (OQ11) |
+| R14 | Kubernetes HPA | `autoscaling/v2` HPAs on CPU (60 %) for all five services | 11 | Verified on kind under 1,000 users at 200 admissions/s: booking-api 6 → 8 and 8 → 10 (max) beyond its pre-scaled minimum, queue-service 4 → 6, web 3 → 4; 4 failures in 120,000 requests |
 | R15 | Live patching (zero-downtime updates) | `RollingUpdate` with `maxUnavailable: 0`, `maxSurge: 1`; readiness probes; `preStop` sleep; PDB `minAvailable: 1`; expand/contract migrations | 7 | Verified on kind: 0 failed requests across two redeploys |
 
 ## Innovation and domain-specific work

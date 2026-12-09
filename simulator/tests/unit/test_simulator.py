@@ -111,6 +111,9 @@ def test_retry_keeps_idempotency_key_then_sold_out(respx_mock: respx.MockRouter)
     assert flow.outcome is Outcome.SOLD_OUT
     keys = {c.request.headers["idempotency-key"] for c in book.calls}
     assert len(keys) == 1
+    # same key => same body, or booking-api answers 422 IDEMPOTENCY_KEY_REUSED
+    bodies = {c.request.content for c in book.calls}
+    assert len(book.calls) == 2 and len(bodies) == 1
 
 
 @respx.mock(base_url=BASE)
