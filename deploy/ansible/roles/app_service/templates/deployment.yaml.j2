@@ -116,6 +116,10 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+{% for dir in app_writable_dirs %}
+            - name: writable-{{ loop.index }}
+              mountPath: {{ dir }}
+{% endfor %}
 {% if app_model_init %}
             - name: model
               mountPath: /app/model
@@ -124,6 +128,10 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+{% for dir in app_writable_dirs %}
+        - name: writable-{{ loop.index }}
+          emptyDir: {}
+{% endfor %}
 {% if app_model_init %}
         - name: model
           emptyDir: {}
