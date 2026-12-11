@@ -43,7 +43,7 @@ services:
       BOT_DETECTOR_URL: http://bot-detector:8002
       PAYMENT_URL: http://payment-mock:8003
       BOT_CHECK_MODE: enforce
-      CHAOS_ERROR_RATE: "0.3"
+      CHAOS_ERROR_RATE: "0.0"
       # Connection budget: hpa.max (10) x 2 uvicorn workers x (8 + 4) = 240 <= Postgres
       # max_connections 300 minus headroom for migrations and ops Jobs (tests/infra/test_db_budget.py).
       DB_POOL_SIZE: "8"
