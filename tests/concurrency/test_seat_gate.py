@@ -61,6 +61,12 @@ class Attempt:
         self.error: str | None = None
         self.latency_ms = 0.0
 
+    def __repr__(self) -> str:
+        return (
+            f"Attempt({self.user_id}, status={self.status}, error={self.error!r}, "
+            f"latency_ms={self.latency_ms:.0f})"
+        )
+
 
 async def _fire(client: httpx.AsyncClient, attempt: Attempt, go: asyncio.Event) -> None:
     await go.wait()
@@ -70,7 +76,9 @@ async def _fire(client: httpx.AsyncClient, attempt: Attempt, go: asyncio.Event) 
         attempt.status = r.status_code
         attempt.payload = r.json()
     except httpx.HTTPError as exc:
-        attempt.error = type(exc).__name__
+        # Keep the exception type *and* message: "ReadError" alone does not say whether the
+        # connection was refused, reset mid-response or never got a response.
+        attempt.error = f"{type(exc).__name__}: {exc!r}"
     attempt.latency_ms = (time.perf_counter() - start) * 1000
 
 
@@ -170,6 +178,7 @@ async def test_5000_requests_100_seats() -> None:
         "other_status": sorted({a.status for a in others if a.status is not None}),
         "server_errors_5xx": len(server_errors),
         "transport_errors": len(transport_errors),
+        "transport_error_samples": [repr(a) for a in transport_errors[:5]],
         "duplicate_seats": len(seats) - len(set(seats)),
         "seats_are_1_to_100": seats == list(range(1, SEATS + 1)),
         "invariants_ok": invariants["ok"],

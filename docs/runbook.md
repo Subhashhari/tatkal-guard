@@ -175,8 +175,9 @@ unset DOCKERHUB_TOKEN
     -e VAULT_TOKEN="$VAULT_TOKEN" tg-vault vault kv put secret/tatkalguard/dockerhub \
     username="$DOCKERHUB_USERNAME" token=-
   ```
-* **Changing `REGISTRY`:** re-run `make infra-up` with the new value; Jenkins is recreated
-  with it.
+* **`REGISTRY` is remembered** in `~/.tatkalguard/infra.env`, so later `make infra-up` runs
+  keep it without the `export`. To change it, re-run `make infra-up` with the new value;
+  Jenkins is recreated with it and the new value is saved.
 
 ---
 

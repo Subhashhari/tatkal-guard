@@ -4,7 +4,8 @@ set -euo pipefail
 # Jenkins the AppRole credentials. Secrets live in ~/.tatkalguard (outside the repo).
 #   Jenkins: http://localhost:8090  (admin password in ~/.tatkalguard/jenkins-admin.env)
 #   Vault:   http://127.0.0.1:8200
-# Optional env: TG_REPO_URL (default: git remote origin), REGISTRY (e.g. docker.io/<user>),
+# Optional env: TG_REPO_URL (default: git remote origin), REGISTRY (e.g. docker.io/<user>;
+#               remembered in ~/.tatkalguard/infra.env, so later runs need not repeat it),
 #               DOCKERHUB_USERNAME / DOCKERHUB_TOKEN (seeded into Vault on first run).
 # shellcheck source=../ci/lib/common.sh
 . "$(dirname "$0")/../ci/lib/common.sh"
@@ -50,6 +51,15 @@ set -a
 . "$SECRETS_DIR/jenkins.env"
 set +a
 export TG_REPO_URL="${TG_REPO_URL:-$(git remote get-url origin 2>/dev/null || true)}"
+# Remember REGISTRY: a later plain `make infra-up` must not silently switch Jenkins back to
+# "local" (images would then never reach Docker Hub and the cluster could not pull them).
+INFRA_ENV="$SECRETS_DIR/infra.env"
+if [ -n "${REGISTRY:-}" ]; then
+  (umask 077 && printf 'REGISTRY=%s\n' "$REGISTRY" > "$INFRA_ENV")
+elif [ -f "$INFRA_ENV" ]; then
+  # shellcheck source=/dev/null
+  . "$INFRA_ENV"
+fi
 export REGISTRY="${REGISTRY:-local}"
 
 tg_log "infra: starting Jenkins (repo $TG_REPO_URL, registry $REGISTRY)"
