@@ -1,0 +1,14 @@
+# Model-only image (plan D7): busybox + /model/{model.joblib,metadata.json,metrics.json}.
+# Run with a volume at /target and it copies the model there (K8s initContainer / compose
+# model-init). Build from the repo root after `make ml-train`:
+#   docker build -f ml/Dockerfile.model --build-arg MODEL_VERSION=<sha> -t tatkalguard-bot-model:<sha> .
+ARG BUSYBOX_IMAGE=busybox:1.37.0
+FROM ${BUSYBOX_IMAGE}
+ARG MODEL_VERSION=dev
+LABEL tatkalguard.model_version="${MODEL_VERSION}" \
+      org.opencontainers.image.title="tatkalguard-bot-model"
+COPY ml/artifacts/model.joblib ml/artifacts/metadata.json ml/artifacts/metrics.json /model/
+# /target is owned by the runtime user so a fresh named volume mounted there is writable.
+RUN mkdir -p /target && chown 65534:65534 /target
+USER 65534:65534
+CMD ["cp", "/model/model.joblib", "/model/metadata.json", "/model/metrics.json", "/target/"]

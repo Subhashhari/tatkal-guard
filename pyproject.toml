@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior", "services/booking-api", "services/payment-mock"]
+members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior", "services/booking-api", "services/payment-mock", "ml"]
 
 [dependency-groups]
 dev = [
@@ -47,14 +47,14 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "services/booking-api/src", "services/payment-mock/src", "tests/infra"]
-mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src:services/booking-api/src:services/payment-mock/src"
+files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "services/booking-api/src", "services/payment-mock/src", "ml/src", "tests/infra"]
+mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src:services/booking-api/src:services/payment-mock/src:ml/src"
 explicit_package_bases = true
 namespace_packages = true
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["fakeredis.*", "respx.*", "joblib.*", "sklearn.*", "locust.*", "kubernetes.*", "asyncpg.*"]
+module = ["fakeredis.*", "respx.*", "joblib.*", "sklearn.*", "locust.*", "kubernetes.*", "asyncpg.*", "pandas.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
@@ -79,7 +79,7 @@ relative_files = true
 # dir through __init__.py packages, so "services" alone would hide untested modules.
 source = [
   "libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src",
-  "services/booking-api/src", "services/payment-mock/src",
+  "services/booking-api/src", "services/payment-mock/src", "ml/src",
 ]
 omit = ["*/tests/*", "*/migrations/*"]
 disable_warnings = ["module-not-imported", "no-data-collected"]
