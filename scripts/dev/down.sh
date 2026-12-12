@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Placeholder: implemented in milestone M9.
-echo "scripts/dev/down.sh: not yet implemented (M9)"
+# Stop the local dev stack and delete its volumes.
+# shellcheck source=../ci/lib/compose.sh
+. "$(dirname "$0")/../ci/lib/compose.sh"
+tg_compose_down tatkalguard-dev

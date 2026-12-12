@@ -1,0 +1,59 @@
+# Rendered by the nginx image entrypoint (envsubst on defined env vars only):
+#   QUEUE_UPSTREAM   host:port of queue-service   (default queue-service:8001)
+#   BOOKING_UPSTREAM host:port of booking-api     (default booking-api:8000)
+map $http_x_request_id $tg_request_id {
+  default $http_x_request_id;
+  ""      $request_id;
+}
+
+upstream queue_backend {
+  server ${QUEUE_UPSTREAM};
+  keepalive 64;
+}
+
+upstream booking_backend {
+  server ${BOOKING_UPSTREAM};
+  keepalive 64;
+}
+
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+  server_tokens off;
+
+  gzip on;
+  gzip_types application/json application/javascript text/css;
+  gzip_min_length 512;
+
+  proxy_http_version 1.1;
+  proxy_set_header Connection "";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Request-Id $tg_request_id;
+  proxy_read_timeout 60s;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location = /version.json {
+    add_header Cache-Control "no-store" always;
+  }
+
+  location /api/queue/ {
+    proxy_pass http://queue_backend/;
+  }
+
+  location /api/booking/ {
+    proxy_pass http://booking_backend/;
+  }
+
+  location / {
+    add_header Cache-Control "no-cache" always;
+    add_header X-Request-Id $tg_request_id always;
+    try_files $uri $uri/ /index.html;
+  }
+}

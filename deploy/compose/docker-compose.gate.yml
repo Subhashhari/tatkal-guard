@@ -1,0 +1,13 @@
+# Concurrency-gate overrides (plan §6.2): isolate the seat invariant from bot scoring and
+# payment failures, give booking-api more workers, and publish Postgres for the SQL check.
+services:
+  booking-api:
+    environment:
+      BOT_CHECK_MODE: shadow
+      UVICORN_WORKERS: "4"
+  payment-mock:
+    environment:
+      PAYMENT_FAILURE_RATE: "0"
+  postgres:
+    ports:
+      - "55432:5432"
