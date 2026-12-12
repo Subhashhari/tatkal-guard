@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = []
+members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior"]
 
 [dependency-groups]
 dev = [
@@ -47,8 +47,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["tests/infra"]
-mypy_path = "tests/infra"
+files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "tests/infra"]
+mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src"
 explicit_package_bases = true
 namespace_packages = true
 warn_unused_ignores = true
@@ -77,6 +77,7 @@ branch = true
 relative_files = true
 source = ["libs", "services", "ml/src", "tools/ops/src"]
 omit = ["*/tests/*", "*/migrations/*"]
+disable_warnings = ["module-not-imported", "no-data-collected"]
 
 [tool.coverage.report]
 show_missing = true

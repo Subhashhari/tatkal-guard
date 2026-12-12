@@ -553,9 +553,9 @@ Python packages use the `src/` layout. Workspace members: `libs/*`, `services/bo
 ```mermaid
 flowchart BT
   contracts["libs/contracts"]
-  common["libs/common"]
+  common["libs/common"] --> contracts
   botfeatures["libs/botfeatures"] --> contracts
-  behavior["libs/behavior"] --> contracts
+  behavior["libs/behavior"] --> contracts & botfeatures
   booking["booking-api"] --> common & contracts
   queue["queue-service"] --> common & contracts
   bot["bot-detector"] --> common & contracts & botfeatures
@@ -732,6 +732,8 @@ class Profile(StrEnum): HUMAN="human"; NAIVE_BOT="naive_bot"; STEALTH_BOT="steal
 def sample_telemetry(profile: Profile, rng: np.random.Generator) -> Telemetry
 def sample_think_time_s(profile: Profile, rng: np.random.Generator) -> float
 def sample_rates(profile: Profile, rng: np.random.Generator) -> RateStats
+def sample_user_agent(profile: Profile, rng: np.random.Generator) -> str | None   # browser / headless-library / missing
+def sample_admission_age_ms(profile: Profile, rng: np.random.Generator) -> int     # admission → submit delay
 ```
 Distributions (document them in the module docstring):
 - HUMAN: form_fill lognormal (median 25 s), dwell lognormal (median 40 s), mouse_moves Poisson(120), key_presses Poisson(40), paste 10 %, browser UA, ip_req_60s Poisson(4), distinct users/IP 1–2.
@@ -909,7 +911,9 @@ Every non-2xx response body:
 | `BOT_SUSPECTED` | 403 | no | booking-api |
 | `ADMIN_UNAUTHORIZED` | 403 | no | booking-api admin |
 | `TRAIN_NOT_FOUND` / `BOOKING_NOT_FOUND` | 404 | no | booking-api, queue |
+| `NOT_FOUND` | 404 | no | all (unknown route) |
 | `SOLD_OUT` | 409 | no | booking-api |
+| `TRAIN_EXISTS` | 409 | no | booking-api admin (`POST /v1/admin/trains` with an existing id) |
 | `SEATS_EXHAUSTED` | 409 | yes | booking-api (holds outstanding) |
 | `REQUEST_IN_PROGRESS` | 409 | yes | booking-api |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | no | booking-api, payment-mock |

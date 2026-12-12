@@ -21,7 +21,7 @@ make check    # lint + typecheck + unit + infra tests
 | Milestone | Title | Status |
 |---|---|---|
 | M0 | Repository scaffolding and tooling | done |
-| M1 | Shared libraries | pending |
+| M1 | Shared libraries | done |
 | M2 | Booking domain (pure) | pending |
 | M3 | Booking persistence (PostgreSQL) | pending |
 | M4 | Payment mock service | pending |
