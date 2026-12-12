@@ -1560,6 +1560,8 @@ These are worth knowing: they are the real engineering stories of the project.
 | 18 | Coverage looked higher than it was | never-imported modules were invisible | list each package's `src` in coverage sources |
 | 19 | Docker Desktop was closed by accident | Vault comes back sealed, Jenkins stopped | `docker start` + `unseal.sh` (now in the runbook) |
 | 20 | A wrapped `make check` run reported exit 0 while its log showed a lint error (line too long in a new test) | the wrapper's exit status was not the one from `make` | fix the lint error; always read the log, not just the exit status |
+| 21 | Build #5 (the first rollback-demo push) failed at Push, so nothing was deployed | Docker Hub refused the connection mid-upload (`connect: connection refused`), a network blip | re-ran the demo later (build #11); a transient registry error fails the build *before* Deploy, so the cluster is untouched |
+| 22 | Build #7 failed the concurrency gate on 1 request in 5,000 (bookings themselves were correct: 100 / 4,899, invariants OK) | one connection-level error under heavy load (median latency 16 s); the report only said `<Attempt object>` so the exact error was unknown | the gate now records each transport error's type and message (`transport_error_samples`); the next five builds had 0 errors. If it recurs, retrying with the same idempotency key is the candidate fix |
 
 ---
 
@@ -1567,18 +1569,20 @@ These are worth knowing: they are the real engineering stories of the project.
 
 | What | Result |
 |---|---|
-| Concurrency gate (build #2) | 100 created / 4,900 sold out / 0 errors in 24 s |
+| Concurrency gate (builds #2, #8–#12) | 100 created / 4,900 sold out / 0 errors in 24–26 s |
 | Surge on kind, 1,000 users, 200 admissions/s | booking-api 6 → 8 → 10 pods (max), queue-service 4 → 6, web 3 → 4; ~400 req/s; 4 failures in about 120,000 requests; booking p95 340 ms |
 | Surge at 50 admissions/s (before OQ11) | 786 req/s, 4 failures in 234,998, booking p99 89 ms, but booking-api never scaled |
 | Pre-scaling | booking-api to 6 ready pods in 13 s |
 | Zero-downtime | 0 failed requests over two redeploys (2,830 probe requests); build #2 deploy: 3,892 ok, 0 failed |
 | Rollback | a broken release caught at 9.1 % 5xx and rolled back on kind |
+| Rollback through Jenkins (build #11) | `break_release.sh` push deployed `7af79f3`; verification measured 8.7 % 5xx (limit 2 %); every service rolled back to `2f77a2a`; build FAILED; `rollback_triggered` logged |
+| Rejected model through Jenkins (build #10) | `ML_LABEL_NOISE=0.35`: recall 0.017, AUC 0.59 → gate failed; app deployed and verified with the unchanged champion; build UNSTABLE; `model_rejected` logged |
 | ELK on kind | 371,000 documents from a surge; all 9 panels have data |
 | Bot model (offline test split) | human FPR 0.008; bot and stealth recall 1.00; AUC 1.00 |
 | Bot model (live Locust smoke) | 3.8 % of human attempts blocked; 100 % of bot attempts blocked (OQ4) |
 | Pipeline duration | build #2 29 min (cold cache); ~13 min push-to-deployed with a warm cache |
 | Peak memory (app + kind + Jenkins + ELK) | about 9.6 GiB |
-| Local checks | `make check`: 241 unit and 79 infra test cases, coverage gates pass |
+| Local checks | `make check`: 241 unit and 83 infra test cases, coverage gates pass |
 
 ---
 
@@ -1608,20 +1612,20 @@ Be ready to name these honestly; each is a deliberate trade-off for a laptop-sca
 
 **Done:** M0–M16; M17 docs (runbook, demo script, traceability, this guide); the full pipeline
 verified end to end on Jenkins (build #2: webhook → tests → multi-arch push → zero-downtime
-deploy → verification → model promotion); the E2E flakiness fix (`777b7f0`); the rollback demo
-commit and its revert were pushed on 2026-12-11 (check those builds' results in Jenkins and
-record them in [rubric-traceability.md](rubric-traceability.md)).
+deploy → verification → model promotion); the E2E flakiness fix (`777b7f0`); hardening (web
+now read-only too, build #9); and both demos through Jenkins on 2026-12-11: the UNSTABLE
+rejected-model build (#10) and the automatic rollback (#11), followed by a clean build of the
+revert (#12, `2b1fd3e`, deployed and promoted). Jenkins history therefore already holds the builds the demo script points at.
 
 **Left before 2026-12-16:**
 
-1. Record the Jenkins-driven rollback result (the `break_release.sh` push) and run the UNSTABLE
-   model demo (*Build with Parameters*, `ML_LABEL_NOISE=0.35`); update R16/R17.
-2. Kibana and Jenkins screenshots into `docs/screenshots/` (OQ5).
-3. Hardening check: Trivy, non-root and read-only filesystems across every image.
-4. Windows rehearsal following the runbook only.
-5. Mac rehearsal deploying the exact image tags pushed from Windows (proves multi-arch).
-6. Timed dry runs of [demo-script.md](demo-script.md), then the demo.
-7. Housekeeping: rotate the Docker Hub and ngrok tokens that were pasted into chat sessions.
+1. Kibana and Jenkins screenshots into `docs/screenshots/` (OQ5). ELK was scaled to 0 during
+   builds #10–#12, so their release events may not be in Kibana; with ELK up, repeat one demo
+   (or the live demo will create fresh events).
+2. Windows rehearsal following the runbook only.
+3. Mac rehearsal deploying the exact image tags pushed from Windows (proves multi-arch).
+4. Timed dry runs of [demo-script.md](demo-script.md), then the demo.
+5. Housekeeping: rotate the Docker Hub and ngrok tokens that were pasted into chat sessions.
 
 ---
 
