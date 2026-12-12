@@ -105,6 +105,14 @@ pipeline {
         }
       }
     }
+
+    stage('Verify release') {
+      when { expression { env.ON_MAIN == 'true' } }
+      steps {
+        sh 'bash scripts/ci/verify.sh'
+        script { env.RELEASE_VERIFIED = 'true' }
+      }
+    }
   }
 
   post {
@@ -114,6 +122,31 @@ pipeline {
                      sourceCodeRetention: 'NEVER')
       archiveArtifacts(allowEmptyArchive: true, artifacts: 'reports/**, ml/artifacts/*.json')
       sh 'bash scripts/ci/cleanup.sh'
+    }
+    // Plan M16: a failed build that already started deploying rolls back automatically.
+    failure {
+      script {
+        if (env.DEPLOY_STARTED == 'true') {
+          withCredentials([
+            string(credentialsId: 'vault-role-id', variable: 'VAULT_ROLE_ID'),
+            string(credentialsId: 'vault-secret-id', variable: 'VAULT_SECRET_ID'),
+          ]) {
+            sh 'bash scripts/ci/rollback.sh'
+          }
+        }
+      }
+    }
+    // Verified releases log release_deployed and promote (or reject) the model. UNSTABLE means
+    // the model gate failed: the app was still deployed and verified with the champion model.
+    success {
+      script {
+        if (env.RELEASE_VERIFIED == 'true') { sh 'bash scripts/ci/release-done.sh' }
+      }
+    }
+    unstable {
+      script {
+        if (env.RELEASE_VERIFIED == 'true') { sh 'bash scripts/ci/release-done.sh' }
+      }
     }
   }
 }

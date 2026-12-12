@@ -1,0 +1,23 @@
+# Log one release event from inside the cluster so it reaches ELK (plan M16, D13).
+#   uv run ansible-playbook playbooks/event.yml -e event=release_deployed -e to_version=<sha> \
+#       [-e from_version=<sha>] [-e model_version=<sha>] [-e '{"reasons": ["..."]}']
+- name: Emit a TatkalGuard release event
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Name the Job once (a lazy timestamp would differ between tasks)
+      ansible.builtin.set_fact:
+        event_job_name: "{{ event | replace('_', '-') }}-{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+
+    - name: Run tatkal_ops.events — {{ event }}
+      ansible.builtin.include_role:
+        name: ops_job
+      vars:
+        ops_job_name: "{{ event_job_name }}"
+        ops_job_timeout_s: 120
+        ops_job_args: >-
+          {{ ['tatkal_ops.events', event,
+              '--from', from_version | default(''),
+              '--to', to_version | default(image_tag),
+              '--model', model_version | default('')]
+             + (reasons | default([]) | map('regex_replace', '^', '--reason=') | list) }}
