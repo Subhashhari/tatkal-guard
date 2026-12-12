@@ -19,6 +19,7 @@ hundred seats. TatkalGuard:
 
 | Document | For |
 |---|---|
+| [docs/project-guide.md](docs/project-guide.md) | the whole project explained: how it works, every design choice and its alternatives, every file |
 | [docs/runbook.md](docs/runbook.md) | setting up from nothing on macOS or Windows, operating, troubleshooting |
 | [docs/demo-script.md](docs/demo-script.md) | the ordered demo, with expected output for each step |
 | [docs/rubric-traceability.md](docs/rubric-traceability.md) | where each course requirement is implemented and its evidence |
