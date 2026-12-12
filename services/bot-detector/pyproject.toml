@@ -1,0 +1,25 @@
+[project]
+name = "bot-detector"
+version = "0.1.0"
+description = "TatkalGuard bot detector: scores booking attempts with the shared feature extractor"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tatkal-common",
+  "tatkal-contracts",
+  "tatkal-botfeatures",
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.55.0",
+  "redis==8.2.0",
+  "numpy==2.5.5",
+  "scikit-learn==1.9.1",
+  "joblib==1.6.0",
+]
+
+[tool.uv.sources]
+tatkal-common = { workspace = true }
+tatkal-contracts = { workspace = true }
+tatkal-botfeatures = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
