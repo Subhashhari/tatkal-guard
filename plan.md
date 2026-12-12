@@ -683,7 +683,7 @@ class InventoryReporter: async def tick(self) -> None  # logs inventory_snapshot
 #### queue-service
 ```python
 class QueueStore(Protocol):
-    async def join(self, train_id: str, user_id: str, now_us: int) -> int          # 0-based position (idempotent)
+    async def join(self, train_id: str, user_id: str) -> int                      # 0-based position (idempotent; score = Redis TIME µs, strictly increasing)
     async def position(self, train_id: str, user_id: str) -> int | None
     async def length(self, train_id: str) -> int
     async def admit(self, train_id: str, n: int, ttl_s: int) -> list[Admission]     # atomic ZPOPMIN + SET admitted keys with jti
@@ -700,7 +700,7 @@ class QueueService:
 class Admitter:
     async def tick(self) -> None   # for each open train: n = floor(ADMIT_RATE_PER_SEC * elapsed + carry); store.admit(n)
 ```
-Join rules: unknown train → 404 `TRAIN_NOT_FOUND`. `now < opens_at - QUEUE_PREOPEN_MINUTES` → 425 `QUEUE_NOT_OPEN`. Over the IP rate limit (`JOIN_RATE_LIMIT_PER_IP`/10 s) → 429 `RATE_LIMITED` and log `queue_rate_limited`. Already admitted → return ADMITTED. Otherwise `ZADD NX` with score = server time in µs.
+Join rules: unknown train → 404 `TRAIN_NOT_FOUND`. `now < opens_at - QUEUE_PREOPEN_MINUTES` → 425 `QUEUE_NOT_OPEN`. Over the IP rate limit (`JOIN_RATE_LIMIT_PER_IP`/10 s) → 429 `RATE_LIMITED` and log `queue_rate_limited`. Already admitted → return ADMITTED. Otherwise `ZADD` (only if absent) with score = Redis server time in µs taken inside `join.lua` and made strictly increasing per train (`q_last:{train_id}`), so execution order in Redis is the queue order.
 
 #### bot-detector
 ```python
@@ -888,7 +888,8 @@ Postgres settings for compose/K8s: `max_connections=300`. booking-api SQLAlchemy
 | `q:{train_id}` | ZSET member=user_id score=µs | queue | Waiting room |
 | `adm:{train_id}:{user_id}` | STRING jti, TTL=`ADMISSION_TTL_S` | queue | Admission record |
 | `adm_total:{train_id}` | INT | queue | Admitted counter |
-| `admit_carry:{train_id}` | STRING float | queue | Fractional admission carry-over |
+| `admit_carry:{train_id}` | HASH last_ms, carry | queue | Fractional admission carry-over |
+| `q_last:{train_id}` | STRING µs | queue | Last waiting-room score handed out (strictly increasing) |
 | `rl:join:{ip}:{window}` | INT TTL | queue | Join rate limit |
 | `lock:{name}` | STRING TTL | all | Leader locks |
 | `bd:ip:{ip}` | ZSET (timestamps) | bot-detector | Sliding-window request rate per IP |

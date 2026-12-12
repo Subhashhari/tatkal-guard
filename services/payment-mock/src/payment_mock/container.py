@@ -8,8 +8,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-import redis.asyncio as aioredis
 from tatkal_common.clock import Clock, SystemClock
+from tatkal_common.redis_client import make_redis
 
 from payment_mock.adapters.redis_store import RedisPaymentStore
 from payment_mock.domain.processor import PaymentProcessor, PaymentStore
@@ -45,7 +45,7 @@ def make_processor(
 
 
 async def build_container(settings: PaymentSettings) -> Container:
-    redis = aioredis.from_url(settings.REDIS_URL, decode_responses=False, max_connections=200)
+    redis = make_redis(settings.REDIS_URL, max_connections=200)
     clock = SystemClock()
     store = RedisPaymentStore(redis)
 
