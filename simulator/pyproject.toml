@@ -1,0 +1,19 @@
+[project]
+name = "tatkal-sim"
+version = "0.1.0"
+description = "Locust traffic simulator with human, naive-bot and stealth-bot users"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tatkal-contracts",
+  "tatkal-behavior",
+  "numpy==2.5.5",
+  "locust==2.48.0",
+]
+
+[tool.uv.sources]
+tatkal-contracts = { workspace = true }
+tatkal-behavior = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
