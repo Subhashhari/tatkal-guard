@@ -6,6 +6,12 @@ LABEL tatkalguard.project="tatkalguard"
 ARG GIT_SHA=dev
 ARG RELEASE_BANNER=""
 USER 0
+# Pull patched Alpine packages (CVE fixes released after the base image was cut; plan M12
+# Trivy gate). The base image pins nginx through optional modules we do not use, so drop the
+# modules first, then upgrade nginx and everything else.
+RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk add --no-cache --upgrade 'nginx>1.30.6' \
+    && apk upgrade --no-cache
 COPY services/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY services/web/public/ /usr/share/nginx/html/
 # version.json drives the release footer (visible on refresh after a rolling update).

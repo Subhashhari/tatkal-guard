@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Placeholder: implemented in milestone M12.
-echo "scripts/dev/infra-down.sh: not yet implemented (M12)"
+# Stop Jenkins + Vault. Volumes (Jenkins home, Vault data) are kept; pass --volumes to delete them.
+# shellcheck source=../ci/lib/common.sh
+. "$(dirname "$0")/../ci/lib/common.sh"
+cd "$TG_ROOT"
+if [ "${1:-}" = "--volumes" ]; then
+  docker compose -f infra/jenkins/docker-compose.yml --env-file deploy/versions.env down -v
+else
+  docker compose -f infra/jenkins/docker-compose.yml --env-file deploy/versions.env down
+fi
