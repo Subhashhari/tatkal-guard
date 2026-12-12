@@ -566,7 +566,7 @@ flowchart BT
 ```
 
 - Services **never** import one another. They communicate only over HTTP, with DTOs from `tatkal_contracts`.
-- Inside a service: `api → domain ← adapters`. `domain/` imports nothing from `api/`, `adapters/`, FastAPI, SQLAlchemy, redis or httpx. It depends only on `ports.py` Protocols, `tatkal_contracts` and `tatkal_common.clock`.
+- Inside a service: `api → domain ← adapters`. `domain/` imports nothing from `api/`, `adapters/`, FastAPI, SQLAlchemy, redis or httpx. It depends only on `ports.py` Protocols, `tatkal_contracts`, `tatkal_common.clock` and `tatkal_common.logging` (structlog, for domain events).
 - Enforce this with a unit test per service (`tests/unit/test_architecture.py`). The test parses imports with `ast` and fails if `domain/` imports a forbidden module.
 
 ### 4.2 Dependency injection pattern (all services)
