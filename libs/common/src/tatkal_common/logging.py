@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import os
 import socket
 import sys
 from collections.abc import MutableMapping
@@ -56,6 +57,16 @@ def _shared_processors(service: str, version: str, pod: str) -> list[structlog.t
     ]
 
 
+def per_process_path(log_file: str) -> Path:
+    """``/var/log/x/booking-api.log`` -> ``/var/log/x/booking-api-<pid>.log``.
+
+    Every uvicorn worker is a separate process; one file each avoids interleaved writes and
+    rotation races. Filebeat picks up ``*.log`` in the directory.
+    """
+    path = Path(log_file)
+    return path.with_name(f"{path.stem}-{os.getpid()}{path.suffix or '.log'}")
+
+
 def configure_logging(
     service: str,
     version: str,
@@ -76,10 +87,11 @@ def configure_logging(
     )
     handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
     if log_file:
-        Path(log_file).parent.mkdir(parents=True, exist_ok=True)
+        path = per_process_path(log_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
         handlers.append(
             logging.handlers.RotatingFileHandler(
-                log_file, maxBytes=_FILE_MAX_BYTES, backupCount=_FILE_BACKUPS, encoding="utf-8"
+                path, maxBytes=_FILE_MAX_BYTES, backupCount=_FILE_BACKUPS, encoding="utf-8"
             )
         )
     root = logging.getLogger()

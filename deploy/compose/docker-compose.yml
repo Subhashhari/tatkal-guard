@@ -2,6 +2,7 @@
 #   ${REGISTRY}/tatkalguard-<svc>:${IMAGE_TAG} and ${REGISTRY}/tatkalguard-bot-model:${MODEL_TAG}
 # Run through scripts (they pass --env-file deploy/versions.env and .env.example / .env).
 # No bind mounts (plan §0.1 rule 7): config is baked into images, data lives in named volumes.
+# Services also write JSON logs to the shared tg-logs volume for Filebeat (plan D19).
 
 x-service-env: &service-env
   LOG_LEVEL: INFO
@@ -54,9 +55,12 @@ services:
 
   payment-mock:
     image: ${REGISTRY}/tatkalguard-payment-mock:${IMAGE_TAG}
+    volumes:
+      - tg-logs:/var/log/tatkalguard
     environment:
       <<: *service-env
       REDIS_URL: redis://redis:6379/1
+      LOG_FILE: /var/log/tatkalguard/payment-mock.log
       PAYMENT_LATENCY_MS: "50"
       PAYMENT_FAILURE_RATE: "0.0"
       MOCK_ALLOW_FORCED_OUTCOME: "false"
@@ -72,9 +76,11 @@ services:
     environment:
       <<: *service-env
       REDIS_URL: redis://redis:6379/2
+      LOG_FILE: /var/log/tatkalguard/bot-detector.log
       MODEL_DIR: /app/model
     volumes:
       - tg-model:/app/model:ro
+      - tg-logs:/var/log/tatkalguard
     depends_on:
       redis:
         condition: service_healthy
@@ -86,10 +92,13 @@ services:
 
   booking-api:
     image: ${REGISTRY}/tatkalguard-booking-api:${IMAGE_TAG}
+    volumes:
+      - tg-logs:/var/log/tatkalguard
     environment:
       <<: *service-env
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       BOT_DETECTOR_URL: http://bot-detector:8002
+      LOG_FILE: /var/log/tatkalguard/booking-api.log
       PAYMENT_URL: http://payment-mock:8003
       ADMISSION_SIGNING_KEY: ${ADMISSION_SIGNING_KEY}
       ADMIN_API_KEY: ${ADMIN_API_KEY}
@@ -113,10 +122,13 @@ services:
 
   queue-service:
     image: ${REGISTRY}/tatkalguard-queue-service:${IMAGE_TAG}
+    volumes:
+      - tg-logs:/var/log/tatkalguard
     environment:
       <<: *service-env
       REDIS_URL: redis://redis:6379/0
       BOOKING_API_URL: http://booking-api:8000
+      LOG_FILE: /var/log/tatkalguard/queue-service.log
       ADMISSION_SIGNING_KEY: ${ADMISSION_SIGNING_KEY}
       ADMIT_RATE_PER_SEC: "50"
     depends_on:
@@ -141,3 +153,4 @@ services:
 volumes:
   pg-data:
   tg-model:
+  tg-logs:
