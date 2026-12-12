@@ -1,0 +1,30 @@
+# Per-release deployment (plan M13): secrets refresh, migrations, rolling update of every
+# service in dependency order, then the release record.
+#   uv run ansible-playbook playbooks/deploy.yml -e image_tag=<sha> -e model_tag=<sha>
+- name: Deploy a TatkalGuard release
+  hosts: localhost
+  gather_facts: false
+  vars:
+    skip_migrations: false
+  tasks:
+    - name: Refresh Kubernetes Secrets from Vault
+      ansible.builtin.include_role:
+        name: vault_secrets
+
+    - name: Run database migrations
+      ansible.builtin.include_role:
+        name: db_migrate
+      when: not (skip_migrations | bool)
+
+    - name: Roll out each service
+      ansible.builtin.include_role:
+        name: app_service
+      vars:
+        app_name: "{{ svc }}"
+      loop: "{{ service_order }}"
+      loop_control:
+        loop_var: svc
+
+    - name: Record the release
+      ansible.builtin.include_role:
+        name: release_record

@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior", "services/booking-api", "services/payment-mock", "services/bot-detector", "services/queue-service", "ml", "simulator"]
+members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior", "services/booking-api", "services/payment-mock", "services/bot-detector", "services/queue-service", "ml", "simulator", "tools/ops"]
 
 [dependency-groups]
 dev = [
@@ -28,6 +28,8 @@ dev = [
   "pre-commit==4.7.0",
   "ansible-core==2.21.7",
   "ansible-lint==26.11.1",
+  "kubernetes==37.0.3",
+  "hvac==2.4.0",
 ]
 
 # ---------------------------------------------------------------- ruff
@@ -48,8 +50,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "services/booking-api/src", "services/payment-mock/src", "services/bot-detector/src", "services/queue-service/src", "ml/src", "simulator/src", "tests/infra"]
-mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src:services/booking-api/src:services/payment-mock/src:services/bot-detector/src:services/queue-service/src:ml/src:simulator/src"
+files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "services/booking-api/src", "services/payment-mock/src", "services/bot-detector/src", "services/queue-service/src", "ml/src", "simulator/src", "tools/ops/src", "tests/infra"]
+mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src:services/booking-api/src:services/payment-mock/src:services/bot-detector/src:services/queue-service/src:ml/src:simulator/src:tools/ops/src"
 explicit_package_bases = true
 namespace_packages = true
 warn_unused_ignores = true
@@ -82,6 +84,7 @@ source = [
   "libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src",
   "services/booking-api/src", "services/payment-mock/src", "services/bot-detector/src",
   "services/queue-service/src", "ml/src", "simulator/src",
+  "tools/ops/src",
 ]
 omit = ["*/tests/*", "*/migrations/*", "*/tatkal_sim/locustfile.py"]
 disable_warnings = ["module-not-imported", "no-data-collected"]

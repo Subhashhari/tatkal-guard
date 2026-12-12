@@ -1,0 +1,9 @@
+galaxy_info:
+  author: TatkalGuard
+  description: Run Alembic migrations as a Job and wait for completion
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: GenericLinux
+      versions: [all]
+dependencies: []

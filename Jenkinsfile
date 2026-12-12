@@ -92,6 +92,19 @@ pipeline {
         }
       }
     }
+
+    stage('Deploy') {
+      when { expression { env.ON_MAIN == 'true' } }
+      steps {
+        script { env.DEPLOY_STARTED = 'true' }
+        withCredentials([
+          string(credentialsId: 'vault-role-id', variable: 'VAULT_ROLE_ID'),
+          string(credentialsId: 'vault-secret-id', variable: 'VAULT_SECRET_ID'),
+        ]) {
+          sh 'bash scripts/ci/deploy-zero-downtime.sh'
+        }
+      }
+    }
   }
 
   post {

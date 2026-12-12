@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate-{{ image_tag }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: migrate
+    app.kubernetes.io/part-of: tatkalguard
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migrate
+    spec:
+      restartPolicy: Never
+{% if registry != 'local' %}
+      imagePullSecrets:
+        - name: dockerhub-pull
+{% endif %}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: "{{ registry }}/tatkalguard-booking-api:{{ image_tag }}"
+          imagePullPolicy: {{ image_pull_policy }}
+          command: ["alembic", "-c", "/app/alembic.ini", "upgrade", "head"]
+          env:
+{% for s in db_secret_env %}
+            - name: {{ s.name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ s.secret }}
+                  key: {{ s.key }}
+{% endfor %}
+            - name: DATABASE_URL
+              value: {{ database_url | to_json }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
