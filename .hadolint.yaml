@@ -4,3 +4,4 @@ ignored:
 trustedRegistries:
   - docker.io
   - docker.elastic.co
+  - ghcr.io
