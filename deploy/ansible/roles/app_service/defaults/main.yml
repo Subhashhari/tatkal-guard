@@ -4,6 +4,8 @@ app_health_path: "{{ app_cfg.health_path | default('/health/live') }}"
 app_ready_path: "{{ app_cfg.ready_path | default('/health/ready') }}"
 app_run_as_user: "{{ app_cfg.run_as_user | default(10001) }}"
 app_read_only_root: "{{ app_cfg.read_only_root | default(true) }}"
+# Extra emptyDir mounts for a read-only root filesystem (besides /tmp).
+app_writable_dirs: "{{ app_cfg.writable_dirs | default([]) }}"
 app_model_init: "{{ app_cfg.model_init | default(false) }}"
 app_hpa_base_min: "{{ app_cfg.hpa.min }}"
 # Raised to the live HPA minimum during a prescale window (see tasks), never below the base.

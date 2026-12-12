@@ -72,6 +72,8 @@ def test_rollout_policy(name: str) -> None:
     assert res["requests"]["cpu"] and res["requests"]["memory"]
     assert res["limits"]["cpu"] and res["limits"]["memory"]
     assert container["securityContext"]["allowPrivilegeEscalation"] is False
+    assert container["securityContext"]["readOnlyRootFilesystem"] is True
+    assert container["securityContext"]["capabilities"]["drop"] == ["ALL"]
     env = {e["name"]: e for e in container["env"]}
     assert env["POD_NAME"]["valueFrom"]["fieldRef"]["fieldPath"] == "metadata.name"
     assert container["image"] == f"docker.io/example/tatkalguard-{name}:abc1234"
@@ -96,6 +98,15 @@ def test_bot_detector_model_init_container() -> None:
     assert pod["containers"][0]["image"].endswith("tatkalguard-bot-detector:abc1234")
     labels = _deployment("bot-detector")["spec"]["template"]["metadata"]["labels"]
     assert labels["tatkalguard/model"] == "def5678"  # a model-only change rolls the pods
+
+
+def test_web_read_only_root_has_writable_nginx_dirs() -> None:
+    pod = _deployment("web")["spec"]["template"]["spec"]
+    mounts = {m["mountPath"]: m["name"] for m in pod["containers"][0]["volumeMounts"]}
+    assert {"/tmp", "/etc/nginx/conf.d", "/var/cache/nginx"} <= set(mounts)
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    for name in mounts.values():
+        assert volumes[name]["emptyDir"] == {}
 
 
 def test_local_registry_has_no_pull_secret() -> None:
