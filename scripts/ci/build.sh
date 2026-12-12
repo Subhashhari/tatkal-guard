@@ -41,6 +41,13 @@ if [ "$MODEL_STATUS" = "candidate" ]; then
       exit 1
     fi
   done
+  trained="$(sed -n 's/.*"model_version": *"\([^"]*\)".*/\1/p' ml/artifacts/metadata.json | head -n 1)"
+  if [ "$trained" != "$SHA" ]; then
+    # CI trains in the same build, so this only happens locally with old artifacts. The image
+    # would claim a model it does not contain, and verify_release rejects that on Kubernetes.
+    tg_log "build: WARNING ml/artifacts holds model $trained, not $SHA; run 'make ml-train'" \
+      "(scripts/ci/ml.sh) before deploying this model image"
+  fi
   tg_log "build: $REGISTRY/tatkalguard-bot-model:$SHA"
   docker build -q -f ml/Dockerfile.model --build-arg "MODEL_VERSION=$SHA" \
     --build-arg "BUSYBOX_IMAGE=$BUSYBOX_IMAGE" -t "$REGISTRY/tatkalguard-bot-model:$SHA" . >/dev/null

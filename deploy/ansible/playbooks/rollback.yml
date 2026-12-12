@@ -1,0 +1,63 @@
+# Automatic rollback (plan M16): put every service back on the pod template it ran in the
+# previous release (app_previous / model_previous in ConfigMap tatkalguard-release), swap the
+# release record and log rollback_triggered. No migrations run.
+#   ROLLBACK_REASON="..." uv run ansible-playbook playbooks/rollback.yml
+# The templates come from ReplicaSet history, so configuration rolls back with the images (a
+# bad release is often a config change). Only when that history is gone does it re-render the
+# previous images with the current configuration.
+- name: Roll back to the previous TatkalGuard release
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Read the release record
+      kubernetes.core.k8s_info:
+        context: "{{ k8s_context }}"
+        kind: ConfigMap
+        namespace: "{{ namespace }}"
+        name: tatkalguard-release
+      register: rollback_record
+
+    - name: Fail loudly when there is nothing to roll back to
+      ansible.builtin.assert:
+        that:
+          - rollback_record.resources | length == 1
+          - rollback_record.resources[0].data.app_previous | default('') | length > 0
+        fail_msg: >-
+          No previous release in ConfigMap tatkalguard-release; cannot roll back automatically.
+          Redeploy a known-good SHA with scripts/ci/deploy.sh.
+
+    - name: Remember the versions to move from and to
+      ansible.builtin.set_fact:
+        rollback_from_app: "{{ rollback_record.resources[0].data.app_current }}"
+        rollback_to_app: "{{ rollback_record.resources[0].data.app_previous }}"
+        rollback_to_model: >-
+          {{ rollback_record.resources[0].data.model_previous
+             | default(rollback_record.resources[0].data.model_current, true) }}
+
+    - name: Roll each service back, dependencies first
+      ansible.builtin.include_role:
+        name: rollback_service
+      vars:
+        rb_service: "{{ svc }}"
+        rb_app: "{{ rollback_to_app }}"
+        rb_model: "{{ rollback_to_model }}"
+      loop: "{{ service_order }}"
+      loop_control:
+        loop_var: svc
+
+    - name: Swap the release record
+      ansible.builtin.include_role:
+        name: release_record
+      vars:
+        image_tag: "{{ rollback_to_app }}"
+        model_tag: "{{ rollback_to_model }}"
+
+- name: Record the rollback
+  ansible.builtin.import_playbook: event.yml
+  vars:
+    event: rollback_triggered
+    image_tag: "{{ hostvars['localhost'].rollback_to_app }}"
+    from_version: "{{ hostvars['localhost'].rollback_from_app }}"
+    to_version: "{{ hostvars['localhost'].rollback_to_app }}"
+    model_version: "{{ hostvars['localhost'].rollback_to_model }}"
+    reasons: ["{{ lookup('ansible.builtin.env', 'ROLLBACK_REASON', default='post-deploy verification failed') }}"]

@@ -1,0 +1,9 @@
+# Generic ops Job (plan M16): run one tatkal_ops CLI from the ops image and report its exit code.
+#   ops_job_name: Job name (unique per run, e.g. verify-<sha>)
+#   ops_job_args: ["tatkal_ops.verify_release", "--image-tag", "..."]
+ops_job_name: ops-{{ image_tag }}
+ops_job_args: ["tatkal_ops.events", "--help"]
+ops_job_image_tag: "{{ image_tag }}"
+ops_job_timeout_s: 600
+ops_job_env: []
+ops_job_fail_on_error: true

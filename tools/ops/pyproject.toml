@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
   "tatkal-common",
   "tatkal-contracts",
+  "tatkal-behavior",
   "kubernetes==37.0.3",
   "httpx==0.29.0",
   "pyyaml==6.0.4",
@@ -14,6 +15,7 @@ dependencies = [
 [tool.uv.sources]
 tatkal-common = { workspace = true }
 tatkal-contracts = { workspace = true }
+tatkal-behavior = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]

@@ -53,6 +53,38 @@ Add Docker Hub credentials later by re-running `make infra-up` with the two vari
 * The first ever build has no champion model. After the first green push, promote it once:
   `docker buildx imagetools create -t $REGISTRY/tatkalguard-bot-model:champion $REGISTRY/tatkalguard-bot-model:<sha>`
   (M16 automates this with `scripts/ci/promote-model.sh`).
+* On `main`, after Push: **Deploy** (zero-downtime probe runs alongside) → **Verify release**.
+  A failed verification fails the build and `post { failure }` runs `rollback.sh`. A verified
+  build logs `release_deployed` and promotes the model (`model_promoted`), or, if the model gate
+  failed, logs `model_rejected` and keeps the champion.
+
+## Kubernetes on kind (M13–M16)
+
+All commands run from the repo root. `VAULT_ROLE_ID`/`VAULT_SECRET_ID` come from
+`~/.tatkalguard/ansible.env` (read-only AppRole); `VAULT_ADDR` is `http://127.0.0.1:8200` on the
+host or `http://vault:8200` inside the Jenkins container.
+
+| Step | Command | Result |
+|---|---|---|
+| Cluster | `make cluster-up` | 1 control-plane + 2 workers; app at http://localhost:8088 |
+| First deploy | `TG_BOOTSTRAP=1 bash scripts/ci/deploy.sh` | add-ons, Secrets from Vault, Postgres, Redis, ingress, ELK, app |
+| Release | `bash scripts/ci/deploy-zero-downtime.sh` | rolling update; fails if the probe saw any non-2xx |
+| Verify | `bash scripts/ci/verify.sh` | Job `verify-<sha>`: smoke, 300-booking burst, invariants, model, 5xx ratio |
+| Roll back | `bash scripts/ci/rollback.sh` | redeploys `app_previous`/`model_previous`, logs `rollback_triggered` |
+| Surge demo | `bash scripts/demo/surge.sh` | seed, prescale-up, 1,000 Locust users, prescale-down; watch `kubectl -n tatkalguard get hpa -w` |
+| Rollback demo | `bash scripts/demo/break_release.sh`, push | Jenkins deploys, verification fails, rollback; `--undo` reverts |
+
+* Release record: `kubectl -n tatkalguard get cm tatkalguard-release -o yaml`
+  (`app_current`, `app_previous`, `model_current`, `model_previous`).
+* With `REGISTRY=local`, `deploy.sh` loads images into the worker nodes and afterwards keeps only
+  the current and previous release there (a rollback needs the previous one).
+* Pre-scaling CronJobs `prescale-{up,down}-tatkal-{ac,non-ac}` run at 09:55/10:30 and 10:55/11:30
+  Asia/Kolkata. Trigger one by hand with
+  `kubectl -n tatkalguard create job x --from=cronjob/prescale-up-tatkal-ac`.
+* The demo cluster trusts the simulator's `X-Sim-Client-Ip` header (one Locust pod would
+  otherwise look like a single client). Set `TG_SIMULATOR_TRUST=false` before deploying anywhere else.
+* Kibana: http://localhost:8088/kibana/. Skip the logging stack on a small machine with
+  `TG_OBSERVABILITY=0` (first deploy) or `-e with_observability=false` on `bootstrap.yml`.
 
 ## Note for this Windows PC
 
