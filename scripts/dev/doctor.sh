@@ -47,10 +47,11 @@ check_tool kubectl "$(install_hint kubectl "curl -Lo ~/.local/bin/kubectl https:
 check_tool hadolint "$(install_hint hadolint 'download hadolint from https://github.com/hadolint/hadolint/releases into ~/.local/bin')"
 check_tool kubeconform "$(install_hint kubeconform 'download kubeconform from https://github.com/yannh/kubeconform/releases into ~/.local/bin')"
 check_tool gitleaks "$(install_hint gitleaks 'download gitleaks from https://github.com/gitleaks/gitleaks/releases into ~/.local/bin')"
-if command -v ngrok >/dev/null 2>&1; then
-  ok "ngrok found"
+# ngrok runs as a container (scripts/dev/tunnel.sh); only its authtoken is needed on the host.
+if [ -f "${TG_SECRETS_DIR:-$HOME/.tatkalguard}/ngrok.env" ]; then
+  ok "ngrok authtoken saved"
 else
-  warn "ngrok not found (needed from M12 for the GitHub webhook)" "$(install_hint ngrok 'see docs/runbook.md: install ngrok from its apt repository')"
+  warn "ngrok authtoken not saved (needed for the GitHub webhook)" "NGROK_AUTHTOKEN=<token> bash scripts/dev/tunnel.sh (see docs/runbook.md section 4)"
 fi
 
 if command -v kind >/dev/null 2>&1; then
