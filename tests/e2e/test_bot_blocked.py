@@ -18,7 +18,7 @@ async def test_bot_is_blocked() -> None:
         train_id = await create_train(web, "BOT", seats=2)
         h = {"X-User-Id": f"bot_{uuid.uuid4().hex[:8]}", "X-Sim-Client-Ip": unique_ip(),
              "User-Agent": "python-requests/2.32.3", "X-Sim-Actor": "naive_bot"}  # fmt: skip
-        token = await admitted_token(web, train_id, h)
+        token = await admitted_token(web, train_id, h, submit_after_s=0)  # bots don't wait
         r = await web.post(
             "/api/booking/v1/bookings",
             json=booking_body(train_id, telemetry=BOT_TELEMETRY),

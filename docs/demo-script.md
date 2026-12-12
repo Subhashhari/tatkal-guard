@@ -110,7 +110,7 @@ Walk the stage view as stages complete.
 | Integration | log | tests against real Postgres and Redis in Docker Compose |
 | E2E + Concurrency gate | log, search `concurrency gate:` | `"created_201": 100`, `"sold_out_409": 4900`, `"server_errors_5xx": 0`, `"invariants_ok": true` |
 | Image scan | log | Trivy: no fixable CRITICAL vulnerabilities |
-| Push | log | `docker buildx ... --platform linux/amd64,linux/arm64 --push`, then a manifest check listing both platforms |
+| Push | log | `docker buildx ... --platform linux/amd64,linux/arm64 --push`, then a manifest check listing both platforms *(measured: 13 min on the first run, no cache)* |
 
 **Say:** the concurrency gate fires 5,000 booking requests at once at a train with 100 seats on
 every build. The build fails unless exactly 100 succeed with no duplicate seats. Seat
@@ -196,7 +196,8 @@ When the pipeline reaches **Deploy**:
 * The page heading reads **"TatkalGuard — live demo"** and the footer shows the new
   `Release <sha>`.
 * The probe's last line:
-  `probe: <n> ok, 0 failed; versions seen: <old> <new>` *(measured: 2,830 ok, 0 failed)*.
+  `probe: <n> ok, 0 failed; versions seen: <old> <new>` *(measured in Jenkins build #2:
+  `probe: 3892 ok, 0 failed; versions seen: dd090b1 dbfd3b3`)*.
 * The Ansible `PLAY RECAP` shows `failed=0`.
 
 **Say:** the probe called the app every 100 ms during the whole rollout and saw both versions
