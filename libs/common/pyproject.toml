@@ -1,0 +1,19 @@
+[project]
+name = "tatkal-common"
+version = "0.1.0"
+description = "Cross-cutting runtime utilities: logging, settings, middleware, health, leader lock"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tatkal-contracts",
+  "fastapi==0.165.0",
+  "pydantic-settings==2.16.3",
+  "structlog==26.1.0",
+  "redis==8.2.0",
+]
+
+[tool.uv.sources]
+tatkal-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
