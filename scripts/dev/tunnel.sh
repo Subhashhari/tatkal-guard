@@ -7,7 +7,8 @@ set -euo pipefail
 #   bash scripts/dev/tunnel.sh --stop   remove the tunnel
 # The authtoken is read from ~/.tatkalguard/ngrok.env (NGROK_AUTHTOKEN=...). On first use, run
 # with NGROK_AUTHTOKEN set in the environment and it is saved there (mode 600, outside the repo).
-# The free-plan URL changes whenever the tunnel restarts: update the GitHub webhook each time.
+# Free ngrok accounts get one static dev domain, so the URL survives restarts: set the GitHub
+# webhook once (re-check it only if you switch ngrok accounts).
 # shellcheck source=../ci/lib/common.sh
 . "$(dirname "$0")/../ci/lib/common.sh"
 cd "$TG_ROOT"
