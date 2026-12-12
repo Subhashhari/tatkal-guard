@@ -126,9 +126,9 @@ Kubernetes, Vault and Jenkins: [runbook §3–§5](docs/runbook.md#3-vault-and-j
 | M9 | Web UI, images, compose stack, E2E and concurrency gate | done |
 | M10 | Locust simulator | done |
 | M11 | Logging pipeline and Kibana dashboards (compose) | done (screenshots pending, OQ5) |
-| M12 | Vault and Jenkins CI | done locally (GitHub webhook pending the ngrok token; Docker Hub credentials are in Vault) |
+| M12 | Vault and Jenkins CI | done locally (ngrok tunnel up; GitHub webhook and first Docker Hub push pending) |
 | M13 | Kubernetes deployment with Ansible | done (live on kind: bootstrap, deploy, zero-downtime redeploy with 0 failed probes) |
 | M14 | Autoscaling and scheduled pre-scaling | done live: prescale 6 pods in 13 s; 1,000-user surge at 200 admissions/s scaled booking-api to its maximum of 10, queue-service and web to theirs (4 failures in 120,000 requests) |
-| M15 | ELK on Kubernetes | roles + static checks done; live run needs more memory (OQ9) |
+| M15 | ELK on Kubernetes | done live on kind: bootstrap with ELK in 9 min, Kibana at /kibana/, 371,000 log documents from a 1,000-user surge, every dashboard panel has data |
 | M16 | Post-deploy verification and automatic rollback | verify + rollback done live on kind (chaos release caught at 9.1 % 5xx, image + config restored); Jenkins-driven run pending (GitHub webhook) |
 | M17 | Hardening, documentation and demo rehearsal | in progress: runbook, demo script and rubric traceability written; hardening audit and rehearsals pending |

@@ -30,7 +30,7 @@ memory for Docker.
 | 3 | Cluster up | `make cluster-up` | three `Ready` nodes |
 | 4 | Last release healthy | Jenkins → `tatkalguard` job | last build on `main` green (or UNSTABLE from the ML demo) |
 | 5 | App answers | http://localhost:8088 | train list, footer `Release <sha>` |
-| 6 | Tunnel running | `bash scripts/dev/tunnel.sh` in its own terminal | GitHub → Settings → Webhooks shows a green tick after "Redeliver" |
+| 6 | Tunnel running | `bash scripts/dev/tunnel.sh` | prints the webhook URL; GitHub → Settings → Webhooks shows a green tick after "Redeliver" |
 | 7 | Kibana ready | http://localhost:8088/kibana/ → Dashboards → "TatkalGuard — Surge Control", time range *Last 30 minutes* | panels load |
 | 8 | Demo history exists | Jenkins build history | one UNSTABLE build (`ML_LABEL_NOISE=0.35`) and one rolled-back build. Run [step 9](#9-mlops-a-rejected-model-keeps-the-champion) and [step 10](#10-automatic-rollback) beforehand if they are missing |
 | 9 | Kubernetes on the base sizes | `kubectl -n tatkalguard get hpa` | MINPODS 2/2/1/2/2 |
