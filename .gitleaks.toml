@@ -1,0 +1,11 @@
+title = "tatkalguard gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Non-secret development defaults"
+paths = [
+  '''deploy/compose/\.env\.example''',
+  '''uv\.lock''',
+]
