@@ -1,0 +1,12 @@
+# Logging pipeline on Kubernetes (plan M15): Elasticsearch, Logstash, Kibana (/kibana), Filebeat,
+# then the Kibana dashboards. Included from bootstrap.yml; safe to re-run on its own.
+#   uv run ansible-playbook playbooks/observability.yml -e image_tag=<sha>
+- name: Deploy the TatkalGuard logging pipeline
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: elasticsearch
+    - role: logstash
+    - role: kibana
+    - role: filebeat
+    - role: kibana_dashboards

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ prescale_name }}-targets
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ prescale_name }}
+    app.kubernetes.io/part-of: tatkalguard
+data:
+  targets.yaml: |
+    targets:
+{% for name, cfg in services.items() if cfg.hpa.surge_min is defined %}
+      - {deployment: {{ name }}, base_min: {{ cfg.hpa.min }}, surge_min: {{ cfg.hpa.surge_min }}}
+{% endfor %}

@@ -5,7 +5,7 @@ metadata:
   namespace: {{ namespace }}
   labels:
     app.kubernetes.io/part-of: tatkalguard
-    tatkalguard/base-min: "{{ app_hpa_min }}"
+    tatkalguard/base-min: "{{ app_hpa_base_min }}"
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

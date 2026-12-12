@@ -25,6 +25,10 @@
       loop_control:
         loop_var: svc
 
+    - name: Schedule pre-scaling around the Tatkal windows
+      ansible.builtin.include_role:
+        name: prescale
+
     - name: Record the release
       ansible.builtin.include_role:
         name: release_record

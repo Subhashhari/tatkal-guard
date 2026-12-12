@@ -47,11 +47,15 @@ if [ "$MODEL_STATUS" = "candidate" ]; then
 else
   tg_log "build: MODEL_STATUS=$MODEL_STATUS, model image not built (using MODEL_TAG=${MODEL_TAG:-?})"
 fi
-# Keep the local disk bounded: drop older tags of our own images (identified by the
-# tatkalguard.project label) and dangling layers. Set TG_KEEP_OLD_IMAGES=1 to skip.
+# Keep the local disk bounded: drop older tags of the release images built above (identified by
+# the tatkalguard.project label and the $REGISTRY/tatkalguard- prefix) and dangling layers. The
+# Jenkins image and the champion model image (MODEL_TAG, when the model was not rebuilt) are kept.
+# Set TG_KEEP_OLD_IMAGES=1 to skip.
 if [ "${TG_KEEP_OLD_IMAGES:-0}" != "1" ]; then
+  keep_model="$REGISTRY/tatkalguard-bot-model:${MODEL_TAG:-$SHA}"
   old="$(docker images --filter "label=tatkalguard.project=tatkalguard" \
-    --format '{{.Repository}}:{{.Tag}}' | grep -v ":$SHA\$" | grep -v ':<none>$' || true)"
+    --format '{{.Repository}}:{{.Tag}}' | grep "^$REGISTRY/tatkalguard-" | grep -v ":$SHA\$" \
+    | grep -v ':<none>$' | grep -vxF "$keep_model" || true)"
   if [ -n "$old" ]; then
     tg_log "build: removing superseded images: $(printf '%s' "$old" | tr '\n' ' ')"
     # shellcheck disable=SC2086

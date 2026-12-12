@@ -18,6 +18,7 @@ from jinja2.nativetypes import NativeEnvironment
 
 ANSIBLE = ROOT / "deploy" / "ansible"
 ROLES = ANSIBLE / "roles"
+GROUP_VARS = ANSIBLE / "inventory" / "group_vars" / "all"
 
 BASE_VARS: dict[str, Any] = {
     "namespace": "tatkalguard",
@@ -30,6 +31,9 @@ BASE_VARS: dict[str, Any] = {
     "redis_image": "redis:7.4.12-alpine",
     "k8s_context": "kind-tatkalguard",
     "rollout_timeout_s": 300,
+    "simulator_flag": "true",
+    "elastic_version": "8.19.26",
+    "es_heap": "1g",
 }
 
 
@@ -40,6 +44,7 @@ def _to_bool(value: Any) -> bool:
 def _filters(env: Environment) -> None:
     env.filters["to_json"] = lambda v: json.dumps(v)
     env.filters["bool"] = _to_bool
+    env.filters["dict2items"] = lambda d: [{"key": k, "value": v} for k, v in d.items()]
 
 
 def _resolve(value: Any, context: dict[str, Any]) -> Any:
@@ -57,20 +62,24 @@ def _resolve(value: Any, context: dict[str, Any]) -> Any:
     return value
 
 
-def group_vars() -> dict[str, Any]:
-    data = yaml.safe_load((ANSIBLE / "group_vars" / "all" / "services.yml").read_text())
-    data.update(yaml.safe_load((ANSIBLE / "group_vars" / "all" / "surge.yml").read_text()))
-    context = {**BASE_VARS, **data}
+def group_vars(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """services.yml + surge.yml resolved against BASE_VARS (plus overrides, e.g. simulator_flag)."""
+    data = yaml.safe_load((GROUP_VARS / "services.yml").read_text())
+    for extra_file in ("surge.yml", "observability.yml"):
+        data.update(yaml.safe_load((GROUP_VARS / extra_file).read_text()))
+    data = {k: v for k, v in data.items() if k not in BASE_VARS}  # BASE_VARS replace lookups
+    context = {**BASE_VARS, **data, **(overrides or {})}
     return {**BASE_VARS, **{k: _resolve(v, context) for k, v in data.items()}}
 
 
 def role_vars(role: str, extra: dict[str, Any]) -> dict[str, Any]:
-    context = {**group_vars(), **extra}
+    context = {**group_vars(extra), **extra}
     defaults_file = ROLES / role / "defaults" / "main.yml"
     if defaults_file.exists():
         defaults = yaml.safe_load(defaults_file.read_text()) or {}
         for key, value in defaults.items():  # defaults may reference earlier defaults
-            context[key] = _resolve(value, context)
+            if key not in extra:  # role defaults have the lowest precedence, as in Ansible
+                context[key] = _resolve(value, context)
     return context
 
 
