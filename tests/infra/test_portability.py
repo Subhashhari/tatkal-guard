@@ -93,7 +93,11 @@ def test_dockerfile_downloads_use_targetarch() -> None:
     bad = []
     for rel in git_ls_files("*Dockerfile*"):
         text = (ROOT / rel).read_text(encoding="utf-8")
-        if DOWNLOAD.search(text) and "TARGETARCH" not in text:
+        # HEALTHCHECK/CMD probes (e.g. wget to localhost) are not downloads.
+        build_text = "\n".join(
+            ln for ln in text.splitlines() if not ln.lstrip().startswith(("HEALTHCHECK", "CMD"))
+        )
+        if DOWNLOAD.search(build_text) and "TARGETARCH" not in text:
             bad.append(f"{rel}: downloads binaries without TARGETARCH")
         if re.search(r"linux[-_]amd64|x86_64", text):
             bad.append(f"{rel}: hard-codes amd64")
