@@ -18,7 +18,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM ${PYTHON_IMAGE}
 ARG GIT_SHA=dev
-RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app
+RUN groupadd --gid 10001 app && useradd --uid 10001 --gid 10001 --no-create-home app \
+    && mkdir -p /var/log/tatkalguard && chown 10001:10001 /var/log/tatkalguard
 COPY --from=build /app/.venv /app/.venv
 COPY services/booking-api/alembic.ini /app/alembic.ini
 COPY services/booking-api/migrations /app/migrations
