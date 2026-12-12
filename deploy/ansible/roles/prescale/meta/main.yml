@@ -1,0 +1,9 @@
+galaxy_info:
+  author: TatkalGuard
+  description: Least-privilege CronJobs that raise and lower HPA minimums around Tatkal windows
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: GenericLinux
+      versions: [all]
+dependencies: []

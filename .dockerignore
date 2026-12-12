@@ -12,3 +12,4 @@ htmlcov
 deploy/compose/.env
 docs
 **/tests
+deploy/ansible/collections

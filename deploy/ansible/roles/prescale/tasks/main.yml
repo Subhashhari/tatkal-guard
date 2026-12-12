@@ -1,0 +1,36 @@
+# Scheduled pre-scaling (plan M14): RBAC, targets ConfigMap and one up/down CronJob pair per
+# surge window. CronJobs for windows removed from surge.yml are deleted.
+- name: Apply the prescale ServiceAccount, Role, RoleBinding, targets and CronJobs
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    apply: true
+    template: "{{ item }}"
+  loop: [rbac.yaml.j2, configmap.yaml.j2, cronjobs.yaml.j2]
+
+- name: List the prescale CronJobs in the cluster
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: CronJob
+    api_version: batch/v1
+    namespace: "{{ namespace }}"
+    label_selectors: ["app.kubernetes.io/name={{ prescale_name }}"]
+  register: prescale_live
+
+- name: Delete CronJobs of windows no longer in surge.yml
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: absent
+    kind: CronJob
+    api_version: batch/v1
+    namespace: "{{ namespace }}"
+    name: "{{ item }}"
+  loop: >-
+    {{ prescale_live.resources | map(attribute='metadata.name')
+       | reject('in', prescale_wanted) | list }}
+  vars:
+    prescale_wanted: >-
+      {{ (surge_windows | map(attribute='name') | map('replace', '_', '-')
+          | map('regex_replace', '^', prescale_name ~ '-up-') | list)
+       + (surge_windows | map(attribute='name') | map('replace', '_', '-')
+          | map('regex_replace', '^', prescale_name ~ '-down-') | list) }}

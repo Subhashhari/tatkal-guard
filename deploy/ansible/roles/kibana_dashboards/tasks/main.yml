@@ -1,0 +1,15 @@
+# Import the data view, panels and dashboard (plan M15) with the ops image, once Kibana is up.
+- name: Import the Kibana saved objects (Job from the ops image) — {{ image_tag }}
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    template: ../../elasticsearch/templates/setup-job.yaml.j2
+    wait: true
+    wait_condition:
+      type: Complete
+      status: "True"
+    wait_timeout: 600
+  vars:
+    elk_job_name: kibana-dashboards-{{ image_tag }}
+    elk_job_args: ["--es-url", "http://elasticsearch:9200",
+                   "--kibana-url", "http://kibana:5601{{ kibana_base_path }}", "--timeout", "540"]
