@@ -23,7 +23,7 @@ make check    # lint + typecheck + unit + infra tests
 | M0 | Repository scaffolding and tooling | done |
 | M1 | Shared libraries | done |
 | M2 | Booking domain (pure) | done |
-| M3 | Booking persistence (PostgreSQL) | pending |
+| M3 | Booking persistence (PostgreSQL) | done |
 | M4 | Payment mock service | pending |
 | M5 | ML pipeline and quality gate | pending |
 | M6 | Bot-detector service | pending |

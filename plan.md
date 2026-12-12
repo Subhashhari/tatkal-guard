@@ -1099,6 +1099,7 @@ To support 5,000 connections, booking-api runs in compose with `UVICORN_WORKERS=
 - Unit suite: ≥ 85 % line coverage across `libs/*`, `services/*/src`, `ml/src` and `tools/ops/src` (`--cov-fail-under=85`).
 - Domain modules (`*/domain/*`, `libs/botfeatures`, `ml/src/tatkal_ml/gate.py`): ≥ 95 % lines **and** branches. Enforced by `coverage report --include=... --fail-under=95` after the unit run.
 - Excluded from coverage: `main.py` uvicorn entry blocks, `simulator/locustfile.py` user classes (exercised by the Locust smoke test instead).
+- The PostgreSQL adapters (`*/adapters/pg_*.py`) are excluded from the **unit** gate because only a real database can exercise them. The integration stage measures and reports their coverage instead.
 
 ### 6.5 Fixture data
 - Test trains use IDs `T-<uuid4 hex[:8]>`, so tests never collide and never need DB truncation. Integration DB fixtures run `alembic upgrade head` once per session.

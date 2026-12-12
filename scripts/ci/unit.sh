@@ -25,9 +25,9 @@ for d in $pkgs; do
     --cov --cov-append --cov-report= --junitxml="reports/unit-$name.xml"
 done
 
-uv run coverage xml -o reports/coverage.xml
+uv run coverage xml -o reports/coverage.xml --omit="*/adapters/pg_*"
 tg_log "coverage: overall (>= 85%)"
-uv run coverage report --fail-under=85 --skip-covered
+uv run coverage report --fail-under=85 --skip-covered --omit="*/adapters/pg_*"
 DOMAIN="*/domain/*,libs/botfeatures/src/*,ml/src/tatkal_ml/gate.py"
 tg_log "coverage: domain modules (>= 95%, lines + branches)"
 uv run coverage report --include="$DOMAIN" --fail-under=95
