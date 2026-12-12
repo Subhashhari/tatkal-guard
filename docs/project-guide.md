@@ -692,8 +692,9 @@ current and previous releases (rollback needs the previous one).
 * **Graceful stop:** `preStop: sleep 5` (lets the Service stop sending traffic first),
   `terminationGracePeriodSeconds: 30`, uvicorn `--timeout-graceful-shutdown 20`.
 * **Security:** non-root (uid 10001; web 101), `seccompProfile: RuntimeDefault`, no privilege
-  escalation, all Linux capabilities dropped, **read-only root filesystem** (except web: nginx
-  renders its config at start-up), a writable `/tmp` emptyDir.
+  escalation, all Linux capabilities dropped, **read-only root filesystem** for every service,
+  a writable `/tmp` emptyDir (web also gets `/etc/nginx/conf.d` and `/var/cache/nginx`, where
+  nginx writes its rendered config and cache; option `writable_dirs` in `services.yml`).
 * **Resources and HPA** from `services.yml`; **PDB** `minAvailable: 1` when replicas > 1.
 * **Labels** `tatkalguard/version=<sha>` (and `tatkalguard/model=<sha>` on bot-detector) on the
   pod template. These labels are what rollback searches for.

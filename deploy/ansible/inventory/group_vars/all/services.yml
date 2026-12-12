@@ -75,7 +75,9 @@ services:
     run_as_user: 101
     health_path: /healthz
     ready_path: /healthz
-    read_only_root: false
+    # Read-only root like the other services; nginx writes its rendered config, cache and pid
+    # file to these emptyDirs (/tmp is always mounted).
+    writable_dirs: [/etc/nginx/conf.d, /var/cache/nginx]
 
 # Rollout order: dependencies first (plan M13).
 service_order: [payment-mock, bot-detector, booking-api, queue-service, web]
