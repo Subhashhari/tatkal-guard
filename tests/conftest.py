@@ -84,10 +84,21 @@ async def create_train(
     return train_id
 
 
+# A person submits the passenger form seconds after admission (training profile: median 30 s);
+# naive bots submit within 20-500 ms. The detector scores this gap (admission_age_ms), so a
+# "human" test that books instantly sits on the block threshold and fails at random.
+HUMAN_SUBMIT_DELAY_S = 2.5
+
+
 async def admitted_token(
-    client: httpx.AsyncClient, train_id: str, headers: dict[str, str], timeout_s: float = 45
+    client: httpx.AsyncClient,
+    train_id: str,
+    headers: dict[str, str],
+    timeout_s: float = 45,
+    submit_after_s: float = HUMAN_SUBMIT_DELAY_S,
 ) -> str:
-    """Join the waiting room through the gateway and poll until admitted."""
+    """Join the waiting room through the gateway, poll until admitted, then wait as long as a
+    person filling in the form would (``submit_after_s=0`` behaves like a bot)."""
     deadline = time.monotonic() + timeout_s
     url = f"/api/queue/v1/queue/{train_id}"
     r = await client.post(f"{url}/join", headers=headers)
@@ -98,6 +109,7 @@ async def admitted_token(
             continue
         body = r.json()
         if body.get("state") == "ADMITTED":
+            await asyncio.sleep(submit_after_s)
             return str(body["admission_token"])
         assert r.status_code in (200, 202), r.text
         await asyncio.sleep(0.5)
