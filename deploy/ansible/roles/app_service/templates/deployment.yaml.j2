@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ app_name }}
+  namespace: {{ namespace }}
+  labels:
+    app.kubernetes.io/name: {{ app_name }}
+    app.kubernetes.io/part-of: tatkalguard
+    tatkalguard/version: "{{ image_tag }}"
+spec:
+  replicas: {{ app_replicas | default(app_cfg.replicas) }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ app_name }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ app_name }}
+        app.kubernetes.io/part-of: tatkalguard
+        tatkalguard/version: "{{ image_tag }}"
+{% if app_model_init %}
+        tatkalguard/model: "{{ model_tag }}"
+{% endif %}
+    spec:
+      terminationGracePeriodSeconds: 30
+{% if registry != 'local' %}
+      imagePullSecrets:
+        - name: dockerhub-pull
+{% endif %}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ app_run_as_user }}
+        runAsGroup: {{ app_run_as_user }}
+        fsGroup: {{ app_run_as_user }}
+        seccompProfile:
+          type: RuntimeDefault
+{% if app_model_init %}
+      initContainers:
+        - name: model-init
+          image: "{{ registry }}/tatkalguard-bot-model:{{ model_tag }}"
+          imagePullPolicy: {{ image_pull_policy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - name: model
+              mountPath: /target
+{% endif %}
+      containers:
+        - name: {{ app_name }}
+          image: "{{ registry }}/tatkalguard-{{ app_name }}:{{ image_tag }}"
+          imagePullPolicy: {{ image_pull_policy }}
+          ports:
+            - name: http
+              containerPort: {{ app_cfg.port }}
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: LOG_LEVEL
+              value: INFO
+{% for s in app_cfg.secret_env %}
+            - name: {{ s.name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ s.secret }}
+                  key: {{ s.key }}
+{% endfor %}
+{% for key, value in app_cfg.env.items() %}
+            - name: {{ key }}
+              value: {{ value | string | to_json }}
+{% endfor %}
+          readinessProbe:
+            httpGet:
+              path: {{ app_ready_path }}
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: {{ app_health_path }}
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: "{{ app_cfg.resources.cpu_request }}"
+              memory: "{{ app_cfg.resources.mem_request }}"
+            limits:
+              cpu: "{{ app_cfg.resources.cpu_limit }}"
+              memory: "{{ app_cfg.resources.mem_limit }}"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: {{ app_read_only_root | bool | lower }}
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+{% if app_model_init %}
+            - name: model
+              mountPath: /app/model
+              readOnly: true
+{% endif %}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{% if app_model_init %}
+        - name: model
+          emptyDir: {}
+{% endif %}

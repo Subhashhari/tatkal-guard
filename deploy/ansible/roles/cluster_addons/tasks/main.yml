@@ -1,0 +1,57 @@
+- name: Download the pinned ingress-nginx (kind provider) and metrics-server manifests
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "/tmp/tatkalguard-{{ item.name }}.yaml"
+    mode: "0644"
+  loop:
+    - name: ingress-nginx
+      url: "https://raw.githubusercontent.com/kubernetes/ingress-nginx/{{ ingress_nginx_version }}/deploy/static/provider/kind/deploy.yaml"
+    - name: metrics-server
+      url: "https://github.com/kubernetes-sigs/metrics-server/releases/download/{{ metrics_server_version }}/components.yaml"
+
+- name: Apply ingress-nginx and metrics-server
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    src: "/tmp/tatkalguard-{{ item }}.yaml"
+  loop: [ingress-nginx, metrics-server]
+
+- name: Let metrics-server scrape kind kubelets (self-signed certificates)
+  kubernetes.core.k8s_json_patch:
+    context: "{{ k8s_context }}"
+    kind: Deployment
+    namespace: kube-system
+    name: metrics-server
+    patch:
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --kubelet-insecure-tls
+  when: >-
+    '--kubelet-insecure-tls' not in (lookup('kubernetes.core.k8s', kind='Deployment',
+    namespace='kube-system', resource_name='metrics-server', kubeconfig_context=k8s_context)
+    .spec.template.spec.containers[0].args)
+
+- name: Wait for the ingress controller and metrics-server to be available
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    kind: Deployment
+    namespace: "{{ item.ns }}"
+    name: "{{ item.name }}"
+    wait: true
+    wait_condition:
+      type: Available
+      status: "True"
+    wait_timeout: 300
+  loop:
+    - {ns: ingress-nginx, name: ingress-nginx-controller}
+    - {ns: kube-system, name: metrics-server}
+
+- name: Wait until node metrics are served (HPA needs them)
+  kubernetes.core.k8s_info:
+    context: "{{ k8s_context }}"
+    api_version: metrics.k8s.io/v1beta1
+    kind: NodeMetrics
+  register: node_metrics
+  until: node_metrics.resources | length > 0
+  retries: 30
+  delay: 10

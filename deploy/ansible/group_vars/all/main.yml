@@ -1,0 +1,22 @@
+# Cluster-wide settings (plan M13). Everything environment-specific comes from env vars so the
+# same playbooks run from a laptop and from Jenkins.
+namespace: tatkalguard
+obs_namespace: observability
+k8s_context: "{{ lookup('ansible.builtin.env', 'K8S_CONTEXT', default='kind-tatkalguard') }}"
+registry: "{{ lookup('ansible.builtin.env', 'REGISTRY', default='local') }}"
+image_tag: "{{ lookup('ansible.builtin.env', 'IMAGE_TAG', default='latest') }}"
+model_tag: "{{ lookup('ansible.builtin.env', 'MODEL_TAG', default=image_tag) }}"
+image_pull_policy: "{{ 'IfNotPresent' if registry == 'local' else 'Always' }}"
+release_banner: "{{ lookup('ansible.builtin.env', 'RELEASE_BANNER', default='') }}"
+
+vault_addr: "{{ lookup('ansible.builtin.env', 'VAULT_ADDR', default='http://127.0.0.1:8200') }}"
+vault_role_id: "{{ lookup('ansible.builtin.env', 'VAULT_ROLE_ID', default='') }}"
+vault_secret_id: "{{ lookup('ansible.builtin.env', 'VAULT_SECRET_ID', default='') }}"
+
+versions_file: "{{ playbook_dir }}/../../versions.env"
+ingress_nginx_version: "{{ lookup('ansible.builtin.ini', 'INGRESS_NGINX_VERSION', type='properties', file=versions_file) }}"
+metrics_server_version: "{{ lookup('ansible.builtin.ini', 'METRICS_SERVER_VERSION', type='properties', file=versions_file) }}"
+postgres_image: "{{ lookup('ansible.builtin.ini', 'POSTGRES_IMAGE', type='properties', file=versions_file) }}"
+redis_image: "{{ lookup('ansible.builtin.ini', 'REDIS_IMAGE', type='properties', file=versions_file) }}"
+
+rollout_timeout_s: 300

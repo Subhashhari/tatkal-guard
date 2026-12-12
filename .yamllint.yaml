@@ -3,6 +3,7 @@ ignore: |
   .venv/
   reports/
   deploy/ansible/roles/*/templates/
+  deploy/ansible/collections/
 rules:
   line-length:
     max: 160

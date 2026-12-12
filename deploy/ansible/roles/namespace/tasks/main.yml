@@ -1,0 +1,14 @@
+- name: Create the TatkalGuard namespaces
+  kubernetes.core.k8s:
+    context: "{{ k8s_context }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ item }}"
+        labels:
+          app.kubernetes.io/part-of: tatkalguard
+  loop:
+    - "{{ namespace }}"
+    - "{{ obs_namespace }}"
