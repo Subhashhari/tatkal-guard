@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior"]
+members = ["libs/contracts", "libs/common", "libs/botfeatures", "libs/behavior", "services/booking-api"]
 
 [dependency-groups]
 dev = [
@@ -40,15 +40,15 @@ extend-exclude = ["ml/artifacts", "reports", "*.md"]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "S105", "S106", "S311", "S603", "S607", "S108"]
-"tests/**" = ["S101", "S105", "S106", "S311", "S603", "S607", "S108"]
+"**/tests/**" = ["S101", "S105", "S106", "S107", "S311", "S603", "S607", "S108"]
+"tests/**" = ["S101", "S105", "S106", "S107", "S311", "S603", "S607", "S108"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "tests/infra"]
-mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src"
+files = ["libs/contracts/src", "libs/common/src", "libs/botfeatures/src", "libs/behavior/src", "services/booking-api/src", "tests/infra"]
+mypy_path = "tests/infra:libs/contracts/src:libs/common/src:libs/botfeatures/src:libs/behavior/src:services/booking-api/src"
 explicit_package_bases = true
 namespace_packages = true
 warn_unused_ignores = true
