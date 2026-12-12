@@ -3,6 +3,8 @@ set -euo pipefail
 # Stage: deploy the release to Kubernetes with Ansible (plan M13).
 #   IMAGE_TAG (default: git SHA), MODEL_TAG (default: IMAGE_TAG), REGISTRY (default: local).
 # With REGISTRY=local the images are loaded into the kind nodes first (no registry needed).
+#   TG_BOOTSTRAP: auto (default: run bootstrap.yml only if the tatkalguard namespace is missing),
+#   1 (always), 0 (never). TG_OBSERVABILITY=0 leaves ELK out of the bootstrap.
 # shellcheck source=lib/common.sh
 . "$(dirname "$0")/lib/common.sh"
 cd "$TG_ROOT"
@@ -28,7 +30,17 @@ fi
 . "$(dirname "$0")/lib/ansible.sh"
 tg_ansible_collections
 cd deploy/ansible
-if [ "${TG_BOOTSTRAP:-0}" = "1" ]; then
+BOOTSTRAP="${TG_BOOTSTRAP:-auto}"
+if [ "$BOOTSTRAP" = "auto" ]; then
+  # A fresh cluster has no tatkalguard namespace: add-ons, Secrets and data stores come first.
+  if kubectl --context "${K8S_CONTEXT:-kind-tatkalguard}" get namespace tatkalguard >/dev/null 2>&1; then
+    BOOTSTRAP=0
+  else
+    tg_log "deploy: namespace tatkalguard not found, running bootstrap first"
+    BOOTSTRAP=1
+  fi
+fi
+if [ "$BOOTSTRAP" = "1" ]; then
   # TG_OBSERVABILITY=0 skips the ELK stack (about 4 GiB of memory).
   uv run ansible-playbook playbooks/bootstrap.yml -e "with_observability=$([ "${TG_OBSERVABILITY:-1}" = "0" ] && echo false || echo true)"
 fi

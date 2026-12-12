@@ -58,6 +58,9 @@ class BookingFlow:
     polls: int = 0
     attempts: int = 0
     idempotency_key: str = field(default_factory=lambda: uuid.uuid4().hex)
+    # A retry must resend the identical body: booking-api answers 422 IDEMPOTENCY_KEY_REUSED
+    # when the same key arrives with a different request (plan §5.4).
+    book_body: dict[str, Any] | None = None
 
     @property
     def done(self) -> bool:
@@ -120,14 +123,16 @@ class BookingFlow:
 
     def _book(self, http: Http) -> float:
         self.attempts += 1
-        telemetry = sample_telemetry(self.identity.profile, self.rng)
-        body = {
-            "train_id": self.train_id,
-            "passenger": {"name": f"Sim {self.identity.user_id}", "age": 35},
-            "telemetry": telemetry.model_dump(exclude_none=True),
-        }
-        if self.identity.profile is Profile.NAIVE_BOT:
-            body.pop("telemetry")  # scripts rarely bother to fake behavioural signals
+        if self.book_body is None:
+            telemetry = sample_telemetry(self.identity.profile, self.rng)
+            body: dict[str, Any] = {
+                "train_id": self.train_id,
+                "passenger": {"name": f"Sim {self.identity.user_id}", "age": 35},
+                "telemetry": telemetry.model_dump(exclude_none=True),
+            }
+            if self.identity.profile is Profile.NAIVE_BOT:
+                body.pop("telemetry")  # scripts rarely bother to fake behavioural signals
+            self.book_body = body
         status, resp = http.request(
             "POST",
             f"{BOOKING}/bookings",
@@ -137,7 +142,7 @@ class BookingFlow:
                 "Authorization": f"Bearer {self.token}",
                 "Idempotency-Key": self.idempotency_key,
             },
-            json=body,
+            json=self.book_body,
         )
         code = resp.get("error", {}).get("code") if isinstance(resp, dict) else None
         if status == 201:
