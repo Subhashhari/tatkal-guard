@@ -1,7 +1,10 @@
 # Reviewed gitleaks false positives (plan rule 5). Each line is one finding fingerprint
 # (commit:file:rule:line). Only test fixtures belong here, never a real credential.
+# The fingerprint pins the commit SHA: after any history rewrite, regenerate these lines with
+#   gitleaks git --redact --exit-code 0 --config .gitleaks.toml --report-format json --report-path r.json .
+# (scan a clone that has only main, or backup branches add their own fingerprints).
 # Integration-test JWT signing key and a deliberately wrong key (booking-api tests, M7):
-41be616989a7aeb11bb531dbdc44db8859814ae6:services/booking-api/tests/integration/test_app_pg.py:generic-api-key:24
-41be616989a7aeb11bb531dbdc44db8859814ae6:services/booking-api/tests/unit/test_http_api.py:generic-api-key:19
+bddb5b12454d8790b5b9a2a75e931241e14b8d58:services/booking-api/tests/integration/test_app_pg.py:generic-api-key:24
+bddb5b12454d8790b5b9a2a75e931241e14b8d58:services/booking-api/tests/unit/test_http_api.py:generic-api-key:19
 # Sample idempotency key in the log-redaction test (libs/common, M1):
-68ed13b5603eb3e9ee4d3f53f345b453059b64db:libs/common/tests/unit/test_logging.py:generic-api-key:50
+0adc4518cfbd29c4de447cbbe65839d2405be42d:libs/common/tests/unit/test_logging.py:generic-api-key:50
